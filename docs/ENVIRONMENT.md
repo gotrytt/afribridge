@@ -13,7 +13,7 @@
 2. Run `npm install`.
 3. Run `npm run db:auth:migrate` to create Better Auth identity/session tables.
 4. Run `psql "$DATABASE_URL" -f db/migrations/0001_marketplace.sql` to create AfriBridge marketplace tables.
-5. Run `npm run dev`.
+5. Run `psql "$DATABASE_URL" -f db/migrations/0003_payment_webhook_events.sql` to add webhook event idempotency tracking.\n6. Run `npm run dev`.
 
 The marketplace migration expects Better Auth's default quoted PostgreSQL `"user"` table. Application database access is server-side; no database credential is sent to the browser.
 
