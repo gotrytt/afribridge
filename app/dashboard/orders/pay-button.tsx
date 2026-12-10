@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-export function PayOrderButton({orderId}:{orderId:string}){
+export function PayOrderButton({orderId,enabled}:{orderId:string;enabled:boolean}){
  const [pending,setPending]=useState(false);const [error,setError]=useState("");
  async function pay(){
   setPending(true);setError("");
@@ -11,5 +11,5 @@ export function PayOrderButton({orderId}:{orderId:string}){
    window.location.assign(data.url);
   }catch(e){setError(e instanceof Error?e.message:"Unable to start checkout.");setPending(false);}
  }
- return <div><button className="btn btn-primary" disabled={pending} onClick={pay}>{pending?"Opening secure checkout…":"Pay securely"}</button>{error&&<p role="alert" style={{fontSize:12,color:"#b42318",marginTop:6}}>{error}</p>}</div>;
+ return <div><button className="btn btn-primary" disabled={pending||!enabled} onClick={pay}>{!enabled?"Checkout not configured":pending?"Opening secure checkout…":"Pay securely"}</button>{!enabled&&<p style={{fontSize:12,color:"#68756e",marginTop:6}}>Stripe test keys are not configured yet.</p>}{error&&<p role="alert" style={{fontSize:12,color:"#b42318",marginTop:6}}>{error}</p>}</div>;
 }
