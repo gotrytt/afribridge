@@ -1,15 +1,53 @@
 # AfriBridge environment variables
 
-Required variables:
-- `DATABASE_URL`: Neon PostgreSQL pooled connection string; server-only.
-- `BETTER_AUTH_SECRET`: generate with `openssl rand -base64 32`; server-only.
-- `BETTER_AUTH_URL`: canonical app origin.
-- `NEXT_PUBLIC_APP_URL`: public application origin.
+## Required
+| Variable | Purpose | Exposure |
+|---|---|---|
+| DATABASE_URL | Neon PostgreSQL pooled connection string (use pooled connection on Vercel) | Server-only secret |
+| BETTER_AUTH_SECRET | Session encryption secret; generate with `openssl rand -base64 32` | Server-only secret |
+| BETTER_AUTH_URL | Canonical app origin | Server config |
+| NEXT_PUBLIC_APP_URL | Public application origin | Public |
 
-Database setup: create a Neon project, configure `DATABASE_URL`, run `npm install`, run `npm run db:auth:migrate`, then apply `db/migrations/0001_marketplace.sql` with `psql "$DATABASE_URL" -f db/migrations/0001_marketplace.sql`. Better Auth's migration must run first because marketplace records reference its quoted PostgreSQL `"user"` table.
+## Database setup
+1. Create a Neon PostgreSQL project and copy its pooled connection string to `DATABASE_URL`.
+2. Run `npm install`.
+3. Run `npm run db:auth:migrate` to create Better Auth identity/session tables.
+4. Run `psql "$DATABASE_URL" -f db/migrations/0001_marketplace.sql` to create AfriBridge marketplace tables.
+5. Run `npm run dev`.
 
-Vercel: set all four required variables in Project → Settings → Environment Variables. Set the two app URL variables to the Vercel deployment origin for each environment. Use Neon's pooled connection string.
+The marketplace migration expects Better Auth's default quoted PostgreSQL `"user"` table. Application database access is server-side; no database credential is sent to the browser.
 
-Email confirmation is disabled for email/password registration, as requested. Password reset and transactional notifications need an email provider before activation.
+## Create the first platform administrator
+1. Register the intended administrator account through the normal sign-up page.
+2. In the Neon SQL Editor, run the following statement with that exact email address:
 
-Optional future integrations: `OPENAI_API_KEY`, `OPENAI_MODEL`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `SENTRY_DSN`. Secret values must remain server-side; never prefix secrets with `NEXT_PUBLIC_` or commit `.env.local`.
+```sql
+INSERT INTO user_roles (user_id, role)
+SELECT id, 'admin' FROM "user" WHERE lower(email) = lower('admin@example.com')
+ON CONFLICT DO NOTHING;
+```
+
+Replace the example email. Never expose an admin-role assignment endpoint to ordinary users. The administrator can then open `/admin/merchants`.
+
+## Vercel
+Add the required variables in Project → Settings → Environment Variables. Set `BETTER_AUTH_URL` and `NEXT_PUBLIC_APP_URL` to your Vercel deployment origin for Production. Add the Preview URL to Preview separately. Use Neon's pooled connection string.
+
+## Email confirmation
+Email/password sign-up is configured for immediate account activation without email verification. Password reset and transactional notifications require a configured email provider before activation.
+
+## Optional integrations
+| Variable | Used for | Exposure |
+|---|---|---|
+| OPENAI_API_KEY | Catalogue-grounded AI Concierge | Server-only |
+| OPENAI_MODEL | AI model selection | Server config |
+| STRIPE_SECRET_KEY | Stripe test Checkout and Billing | Server-only |
+| STRIPE_WEBHOOK_SECRET | Verify Stripe webhook signatures | Server-only |
+| NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY | Stripe client SDK | Public |
+| RESEND_API_KEY | Transactional email | Server-only |
+| EMAIL_FROM | Verified sender identity | Server config |
+| CLOUDINARY_CLOUD_NAME | Product/document media storage | Server config |
+| CLOUDINARY_API_KEY | Signed media operations | Server-only |
+| CLOUDINARY_API_SECRET | Signed media operations | Server-only |
+| SENTRY_DSN | Error monitoring | SDK-dependent |
+
+Never commit `.env.local`, database URLs, Better Auth secrets or provider secrets. Never prefix secrets with `NEXT_PUBLIC_`. Use encrypted Vercel environment variables.
