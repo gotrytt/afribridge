@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { pool } from "@/lib/db";
+import { pool } from "@/lib/db";\nimport { auth } from "@/lib/auth";
 export const runtime="nodejs";
 const schema=z.object({query:z.string().trim().min(3).max(500)});
 type Product={id:string;name:string;slug:string;description:string;price_amount:string|null;currency:string;merchant_name:string;category_name:string|null};
-export async function POST(request:Request){
+export async function POST(request:Request){\n const session=await auth.api.getSession({headers:request.headers});\n if(!session)return NextResponse.json({error:"Sign in to use the AfriBridge Concierge."},{status:401});
  const parsed=schema.safeParse(await request.json().catch(()=>null));
  if(!parsed.success)return NextResponse.json({error:"Enter a product request of at least 3 characters."},{status:400});
  const term=`%${parsed.data.query}%`;
