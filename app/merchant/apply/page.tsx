@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useActionState } from "react";
-import { applyAsMerchant } from "@/lib/merchant/actions";
-const initialState={};
+import { applyAsMerchant, type MerchantApplicationState } from "@/lib/merchant/actions";
+const initialState: MerchantApplicationState = {};
 export default function MerchantApplyPage(){
  const [state,action,pending]=useActionState(applyAsMerchant,initialState);
  return <main style={{minHeight:"100vh",background:"#f8f7f2",padding:24,display:"grid",placeItems:"center"}}><section style={{width:"100%",maxWidth:560,background:"#fff",padding:32,borderRadius:22,border:"1px solid #e8e9e2"}}><Link href="/" className="brand"><span className="brand-mark">A</span>afri<span style={{color:"#176b4b"}}>bridge</span></Link><p className="section-kicker" style={{marginTop:30}}>SELL ON AFRIBRIDGE</p><h1 style={{fontSize:32,letterSpacing:-1.2,margin:"8px 0"}}>Introduce your business</h1><p style={{color:"#68756e",fontSize:14,lineHeight:1.7}}>Submit your business profile for review. Your storefront will not become publicly visible until the AfriBridge team verifies it.</p><form action={action} style={{display:"grid",gap:16,marginTop:24}}><label style={{fontSize:13,fontWeight:700}}>Business name<input name="name" required minLength={2} maxLength={120} style={fieldStyle}/></label><label style={{fontSize:13,fontWeight:700}}>What does your business make or sell?<textarea name="description" rows={5} maxLength={1000} style={{...fieldStyle,resize:"vertical"}}/></label>{state.error&&<p role="alert" style={{color:"#b42318",fontSize:13}}>{state.error}</p>}<button className="btn btn-primary" disabled={pending}>{pending?"Submitting…":"Submit for review"}</button></form><p style={{fontSize:12,color:"#78847c",lineHeight:1.6,marginTop:18}}>This initial application collects a basic profile only. Business registration documents and formal verification will be added to the controlled review workflow before merchants can publish products.</p><Link href="/dashboard" style={{display:"inline-block",marginTop:10,color:"#176b4b",fontWeight:700,fontSize:13}}>Back to dashboard</Link></section></main>;
