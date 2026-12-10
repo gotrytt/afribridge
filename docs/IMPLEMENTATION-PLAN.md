@@ -30,11 +30,11 @@ The PRD's MVP is Nigeria-to-UK cross-border commerce, organised around Discover,
 - [x] Protected buyer dashboard and sign-out
 - [x] Transactional merchant application submission
 - [x] Public marketplace query and product-detail routes backed by approved/published records
-- [ ] Admin merchant verification and secure document review
-- [ ] Merchant product management and secure media upload
-- [ ] Buyer enquiries and merchant quotation workflow
-- [ ] Quote acceptance and order creation
-- [ ] Stripe test Checkout, Billing and verified webhooks
+- [x] Admin merchant application approval/rejection workflow and audit entries\n- [ ] Secure merchant document upload and document review
+- [x] Merchant product creation, catalogue listing and visibility controls\n- [ ] Secure product media upload
+- [x] Buyer enquiries and merchant quotation workflow
+- [x] Quote acceptance and order creation with shipping-address snapshot
+- [x] Stripe test Checkout, payment-signature verification and idempotent payment confirmation webhook\n- [ ] Stripe Billing/subscription checkout and renewal webhooks
 - [ ] Grounded AI Concierge
 - [ ] Email notifications and analytics
 - [ ] Security review, operational runbooks and controlled pilot
