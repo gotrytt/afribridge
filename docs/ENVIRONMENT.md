@@ -1,33 +1,15 @@
 # AfriBridge environment variables
 
-## Required for authentication and database-backed routes
+Required variables:
+- `DATABASE_URL`: Neon PostgreSQL pooled connection string; server-only.
+- `BETTER_AUTH_SECRET`: generate with `openssl rand -base64 32`; server-only.
+- `BETTER_AUTH_URL`: canonical app origin.
+- `NEXT_PUBLIC_APP_URL`: public application origin.
 
-| Variable | Where to get it | Exposure |
-|---|---|---|
-| NEXT_PUBLIC_APP_URL | Your local/deployed app URL | Public |
-| NEXT_PUBLIC_SUPABASE_URL | Supabase project settings → API | Public |
-| NEXT_PUBLIC_SUPABASE_ANON_KEY | Supabase project settings → API (publishable/anon key) | Public; protected by Row Level Security |
+Database setup: create a Neon project, configure `DATABASE_URL`, run `npm install`, run `npm run db:auth:migrate`, then apply `db/migrations/0001_marketplace.sql` with `psql "$DATABASE_URL" -f db/migrations/0001_marketplace.sql`. Better Auth's migration must run first because marketplace records reference its quoted PostgreSQL `"user"` table.
 
-Apply `supabase/migrations/202612100001_initial_marketplace.sql` to the Supabase project. Enable email/password authentication and configure the allowed redirect URLs for local and deployed environments.
+Vercel: set all four required variables in Project → Settings → Environment Variables. Set the two app URL variables to the Vercel deployment origin for each environment. Use Neon's pooled connection string.
 
-## Optional, add only when implementing the related feature
+Email confirmation is disabled for email/password registration, as requested. Password reset and transactional notifications need an email provider before activation.
 
-| Variable | Used for | Exposure |
-|---|---|---|
-| OPENAI_API_KEY | Grounded AI Concierge responses | Server-only secret |
-| OPENAI_MODEL | Model selection for AI Concierge | Server config |
-| STRIPE_SECRET_KEY | Server-side Checkout and Billing API | Server-only secret |
-| STRIPE_WEBHOOK_SECRET | Verifying Stripe webhook signatures | Server-only secret |
-| NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY | Stripe client-side elements if needed | Public |
-| RESEND_API_KEY | Transactional email | Server-only secret |
-| EMAIL_FROM | Verified sender identity | Server config |
-| SENTRY_DSN | Error monitoring | Public DSN or server config depending SDK setup |
-| SUPABASE_SERVICE_ROLE_KEY | Privileged server-only admin tasks, only when unavoidable | Highly privileged server-only secret |
-
-## Secrets policy
-
-Never commit `.env.local`, production secrets, payment keys, webhook secrets or the Supabase service-role key. Never prefix secret values with `NEXT_PUBLIC_`. Do not paste credentials into GitHub issues or chat. Use local `.env.local` for development and your hosting provider's encrypted environment-variable settings for deployment.
-
-## Payment safety
-
-The PRD requires Stripe test mode first. Production payment variables must not be enabled until provider eligibility, settlement structure, contracting, cross-border requirements and compliance review are approved. The current code does not create Checkout sessions or accept payments.
+Optional future integrations: `OPENAI_API_KEY`, `OPENAI_MODEL`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `SENTRY_DSN`. Secret values must remain server-side; never prefix secrets with `NEXT_PUBLIC_` or commit `.env.local`.
