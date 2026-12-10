@@ -35,6 +35,9 @@ Add the required variables in Project → Settings → Environment Variables. Se
 ## Email confirmation
 Email/password sign-up is configured for immediate account activation without email verification. Password reset and transactional notifications require a configured email provider before activation.
 
+## Stripe test Checkout
+Set `STRIPE_SECRET_KEY` to a Stripe **test-mode** secret key and `STRIPE_WEBHOOK_SECRET` to the signing secret for the webhook endpoint `/api/payments/stripe/webhook`. For local development, use the Stripe CLI to forward `checkout.session.completed`, `checkout.session.async_payment_failed` and `checkout.session.expired` events to that endpoint. The checkout route creates sessions server-side; the webhook verifies the Stripe signature and checks amount and currency against the saved order before confirming it. Do not use live keys or enable production collection until provider eligibility, settlement and compliance approvals are complete.
+
 ## Optional integrations
 | Variable | Used for | Exposure |
 |---|---|---|
