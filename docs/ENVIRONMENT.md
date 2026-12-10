@@ -12,8 +12,10 @@
 1. Create a Neon PostgreSQL project and copy its pooled connection string to `DATABASE_URL`.
 2. Run `npm install`.
 3. Run `npm run db:auth:migrate` to create Better Auth identity/session tables.
-4. Run `psql "$DATABASE_URL" -f db/migrations/0001_marketplace.sql` to create AfriBridge marketplace tables.
-5. Run `psql "$DATABASE_URL" -f db/migrations/0003_payment_webhook_events.sql` to add webhook event idempotency tracking.\n6. Run `npm run dev`.
+4. Run `psql "$DATABASE_URL" -f db/migrations/0001_marketplace.sql`.
+5. Run `psql "$DATABASE_URL" -f db/migrations/0002_global_product_slugs.sql`.
+6. Run `psql "$DATABASE_URL" -f db/migrations/0003_payment_webhook_events.sql`.
+7. Run `npm run dev`.
 
 The marketplace migration expects Better Auth's default quoted PostgreSQL `"user"` table. Application database access is server-side; no database credential is sent to the browser.
 
@@ -36,16 +38,13 @@ Add the required variables in Project → Settings → Environment Variables. Se
 Email/password sign-up is configured for immediate account activation without email verification. Password reset and transactional notifications require a configured email provider before activation.
 
 ## Stripe test Checkout
-Set `STRIPE_SECRET_KEY` to a Stripe **test-mode** secret key and `STRIPE_WEBHOOK_SECRET` to the signing secret for the webhook endpoint `/api/payments/stripe/webhook`. For local development, use the Stripe CLI to forward `checkout.session.completed`, `checkout.session.async_payment_failed` and `checkout.session.expired` events to that endpoint. The checkout route creates sessions server-side; the webhook verifies the Stripe signature and checks amount and currency against the saved order before confirming it. Do not use live keys or enable production collection until provider eligibility, settlement and compliance approvals are complete.
+Set `STRIPE_SECRET_KEY` to a Stripe **test-mode** secret key and `STRIPE_WEBHOOK_SECRET` to the signing secret for `/api/payments/stripe/webhook`. For local development, forward `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` and `checkout.session.expired` events to that endpoint using the Stripe CLI. The webhook verifies signatures, checks amount and currency against the saved order and stores event IDs to prevent duplicate processing. Do not use live keys or enable production collection until provider eligibility, settlement and compliance approvals are complete.
 
 ## Optional integrations
 | Variable | Used for | Exposure |
 |---|---|---|
 | OPENAI_API_KEY | Catalogue-grounded AI Concierge | Server-only |
 | OPENAI_MODEL | AI model selection | Server config |
-| STRIPE_SECRET_KEY | Stripe test Checkout and Billing | Server-only |
-| STRIPE_WEBHOOK_SECRET | Verify Stripe webhook signatures | Server-only |
-| NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY | Stripe client SDK | Public |
 | RESEND_API_KEY | Transactional email | Server-only |
 | EMAIL_FROM | Verified sender identity | Server config |
 | CLOUDINARY_CLOUD_NAME | Product/document media storage | Server config |
