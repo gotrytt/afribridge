@@ -1,4 +1,4 @@
-# AfriBridge environment variables
+# AfriBridge Commerce environment variables
 
 ## Required
 | Variable | Purpose | Exposure |
@@ -29,7 +29,7 @@ SELECT id, 'admin' FROM "user" WHERE lower(email) = lower('admin@example.com')
 ON CONFLICT DO NOTHING;
 ```
 
-Replace the example email. Never expose an admin-role assignment endpoint to ordinary users. The administrator can then open `/admin/merchants`.
+Replace the example email. Never expose an admin-role assignment endpoint to ordinary users. The administrator can then open `/admin` for platform analytics, users, merchant applications, listings, categories, orders and payment oversight.
 
 ## Vercel
 Add the required variables in Project → Settings → Environment Variables. Set `BETTER_AUTH_URL` and `NEXT_PUBLIC_APP_URL` to your Vercel deployment origin for Production. Add the Preview URL to Preview separately. Use Neon's pooled connection string.
