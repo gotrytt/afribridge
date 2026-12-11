@@ -1,4 +1,4 @@
-# AfriBridge Commerce
+# AfriBridge Commerce Commerce
 
 AI-assisted cross-border commerce connecting Nigerian SMEs with diaspora buyers, initially Nigeria → UK.
 
@@ -21,4 +21,4 @@ See [environment setup](docs/ENVIRONMENT.md) and [implementation plan](docs/IMPL
 Implemented application flows include buyer/merchant authentication, merchant application review, product catalogue management, public product discovery, buyer enquiries, merchant quotations, order creation and tracking, Stripe test Checkout/webhook processing, and a catalogue-grounded AI Concierge. Secure merchant media/document workflows, Stripe Billing, email notifications, analytics and full production readiness remain open work.
 
 ## Payment safety
-The PRD requires Stripe test mode first. AfriBridge must not hold funds, offer escrow or perform automated seller payouts. Production payments require provider eligibility, settlement arrangements and compliance approval.
+The PRD requires Stripe test mode first. AfriBridge Commerce must not hold funds, offer escrow or perform automated seller payouts. Production payments require provider eligibility, settlement arrangements and compliance approval.
