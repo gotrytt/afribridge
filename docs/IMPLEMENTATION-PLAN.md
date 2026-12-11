@@ -15,13 +15,18 @@ The PRD's MVP is Nigeria-to-UK cross-border commerce, organised around Discover,
 - [x] Buyer order tracking and merchant fulfilment status transitions
 - [x] Stripe-hosted test Checkout route and signature-verified webhook processing with event idempotency and amount/currency checks
 - [x] Catalogue-grounded Concierge search with optional OpenAI Responses API narration
+- [x] AfriBridge Commerce brand identity and page metadata
+- [x] Role-protected administrator control centre with marketplace KPIs and recent audit activity
+- [x] User directory/search and controlled administrator-access grants/revocations
+- [x] Product listing moderation and category activation controls
+- [x] Read-only order, enquiry and payment oversight for administrators
 
 ## Remaining MVP and release work
 - [ ] Secure merchant verification-document intake, private storage and administrator document review
 - [ ] Product image upload, image moderation and product edit workflow
 - [ ] Stripe Billing subscriptions, cancellation and renewal webhooks
 - [ ] Email notifications, password reset and transactional templates
-- [ ] Analytics, merchant reporting and platform operations dashboards
+- [ ] Merchant-facing analytics and reporting beyond the platform-level administrator overview
 - [ ] Shipping integrations, customs/tax information, returns and dispute operations
 - [ ] Automated unit/integration/e2e tests, load testing and penetration/security review
 - [ ] Monitoring, backup/restore exercises, incident runbooks and controlled pilot
