@@ -72,7 +72,7 @@ Email/password registration currently allows sign-in without email verification,
 7. Set `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true` in the same environment.
 8. Set `NEXTAUTH_URL` to the exact app origin and redeploy.
 
-Google credentials are server-only. Never expose `GOOGLE_CLIENT_SECRET) through a `NEXT_PUBLIC_` variable. The Google button is hidden unless `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true` is set and both server credentials are configured.
+Google credentials are server-only. Never expose `GOOGLE_CLIENT_SECRET` through a `NEXT_PUBLIC_` variable. The Google button is hidden unless `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true` is set and both server credentials are configured.
 
 ## Vercel configuration
 
@@ -83,9 +83,9 @@ In Project → Settings → Environment Variables, configure the following for P
 - `NEXTAUTH_SECRET`: a new random secret generated locally.
 - `NEXT_PUBLIC_APP_URL=https://afribridge26.vercel.app`.
 - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`: if Google sign-in is enabled.
-- `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true): if Google sign-in is enabled.
+- `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true`: if Google sign-in is enabled.
 
-Set equivalent values for Preview using the appropriate Preview origin and Google redirect URI. After changing environment variables, redeploy. Changing `NEXTAUTH_SECRET) invalidates existing Auth.js sessions, so users will need to sign in again.
+Set equivalent values for Preview using the appropriate Preview origin and Google redirect URI. After changing environment variables, redeploy. Changing `NEXTAUTH_SECRET` invalidates existing Auth.js sessions, so users will need to sign in again.
 
 ## Create the first platform administrator
 
