@@ -5,7 +5,9 @@ The PRD's MVP is Nigeria-to-UK cross-border commerce, organised around Discover,
 ## Implemented in the repository
 - [x] Responsive landing page and accessible discovery UI with illustrative fixtures
 - [x] Neon PostgreSQL connection layer and marketplace schema
-- [x] Better Auth email/password sign-up and sign-in (email confirmation disabled)
+- [x] Auth.js v4 email/password registration and sign-in with bcrypt password hashes and JWT sessions
+- [x] Google OAuth sign-in with verified-email checks and safe account-linking rules
+- [x] Database-backed authentication rate limiting
 - [x] Protected buyer dashboard and sign-out
 - [x] Merchant application submission and administrator approve/reject/request-information workflow
 - [x] Merchant product creation, catalogue listing and publish/draft/archive controls
@@ -22,17 +24,20 @@ The PRD's MVP is Nigeria-to-UK cross-border commerce, organised around Discover,
 - [x] Read-only order, enquiry and payment oversight for administrators
 
 ## Remaining MVP and release work
+- [ ] Email verification and secure password reset/recovery
+- [ ] Safe migration/recovery path for accounts created under the previous Better Auth password system
 - [ ] Secure merchant verification-document intake, private storage and administrator document review
 - [ ] Product image upload, image moderation and product edit workflow
 - [ ] Stripe Billing subscriptions, cancellation and renewal webhooks
-- [ ] Email notifications, password reset and transactional templates
+- [ ] Email notifications and transactional templates
 - [ ] Merchant-facing analytics and reporting beyond the platform-level administrator overview
 - [ ] Shipping integrations, customs/tax information, returns and dispute operations
 - [ ] Automated unit/integration/e2e tests, load testing and penetration/security review
 - [ ] Monitoring, backup/restore exercises, incident runbooks and controlled pilot
 
 ## Guardrails
-- Neon PostgreSQL is the system of record; Better Auth owns identity and sessions.
+- Neon PostgreSQL is the system of record; AfriBridge's `"user"` table remains the canonical user identity store.
+- Auth.js manages OAuth flows and encrypted JWT sessions; password hashes are stored separately using bcrypt.
 - Database and provider credentials remain server-only.
 - Protected data access uses explicit server-side tenant and role checks.
 - Store money in integer minor units and preserve ISO currency codes.
