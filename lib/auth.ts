@@ -41,7 +41,7 @@ export const authOptions: NextAuthOptions = {
         const password = String(credentials?.password || "");
         if (!email || !password || email.length > 254 || password.length > 128) return null;
 
-        const ip = clientIp(request.headers);
+        const ip = clientIp(request.headers || {});
         if (!(await checkAuthRateLimit(`login:${email}`, ip, 10))) return null;
 
         const result = await pool.query<{
