@@ -8,6 +8,30 @@
 | BETTER_AUTH_URL | Canonical app origin | Server config |
 | NEXT_PUBLIC_APP_URL | Public application origin | Public |
 
+## Better Auth database verification
+
+AfriBridge uses **Better Auth with the PostgreSQL database configured by `DATABASE_URL`**. Neon Auth's Auth URL and JWKS URL are not used by this implementation. Do not put either URL in `DATABASE_URL`.
+
+The four Better Auth tables must exist in the same PostgreSQL database and schema that the production `DATABASE_URL` points to. Creating similarly named tables in another Neon project or schema does not make them available to this app.
+
+From the project directory, set `DATABASE_URL` to the exact Neon PostgreSQL connection string used by the Vercel Production environment, then run:
+
+```powershell
+npm install
+npm run db:auth:check
+```
+
+The check reports missing tables or columns expected by the installed Better Auth configuration. If it reports schema differences, apply the migration to that same database:
+
+```powershell
+npm run db:auth:migrate
+npm run db:auth:check
+```
+
+Do not run migrations against a different Neon branch, database, or schema. Do not disable Better Auth schema validation to work around a mismatch. After changing database schema, retry sign-up.
+
+The auth API now logs the underlying Better Auth exception to Vercel Runtime Logs under the prefix `[AfriBridge Better Auth]`. This helps distinguish a schema mismatch from a database connection, permissions, or provider configuration error. Never share database URLs, passwords, OAuth secrets, or session tokens in logs.
+
 ## Google sign-in
 Google sign-in uses the existing Better Auth identity and session system. Email/password authentication remains available.
 
@@ -36,11 +60,12 @@ Better Auth constructs the callback URL from `BETTER_AUTH_URL`. Ensure that it e
 ## Database setup
 1. Create a Neon PostgreSQL project and copy its pooled connection string to `DATABASE_URL`.
 2. Run `npm install`.
-3. Run `npm run db:auth:migrate` to create Better Auth identity/session tables.
-4. Run `psql "$DATABASE_URL" -f db/migrations/0001_marketplace.sql`.
-5. Run `psql "$DATABASE_URL" -f db/migrations/0002_global_product_slugs.sql`.
-6. Run `psql "$DATABASE_URL" -f db/migrations/0003_payment_webhook_events.sql`.
-7. Run `npm run dev`.
+3. Run `npm run db:auth:migrate` to create/update Better Auth identity/session tables.
+4. Run `npm run db:auth:check` to verify the Better Auth schema.
+5. Run `psql "$DATABASE_URL" -f db/migrations/0001_marketplace.sql`.
+6. Run `psql "$DATABASE_URL" -f db/migrations/0002_global_product_slugs.sql`.
+7. Run `psql "$DATABASE_URL" -f db/migrations/0003_payment_webhook_events.sql`.
+8. Run `npm run dev`.
 
 ## Create the first platform administrator
 1. Register the intended administrator account through the normal sign-up page.
