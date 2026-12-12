@@ -72,7 +72,7 @@ Email/password registration currently allows sign-in without email verification,
 7. Set `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true` in the same environment.
 8. Set `NEXTAUTH_URL` to the exact app origin and redeploy.
 
-Google credentials are server-only. Never expose `GOOGLE_CLIENT_SECRET` through a `NEXT_PUBLIC_` variable. The Google button is hidden unless `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true` is set and both server credentials are configured.
+Google credentials are server-only. Never expose `GOOGLE_CLIENT_SECRET` through a `NEXT_PUBLIC_` variable. The Google button is displayed only when `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true`. Set both server credentials before enabling the button.
 
 ## Vercel configuration
 
