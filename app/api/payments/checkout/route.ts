@@ -1,105 +1,214 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { auth } from "@/lib/auth";
-import { pool } from "@/lib/db";
+import firebaseConfig from "@/firebase-applet-config.json";
+import { SEED_PRODUCTS } from "@/lib/demo-data/products";
 import { getStripe } from "@/lib/payments/stripe";
 
 export const runtime = "nodejs";
-const schema = z.object({ orderId: z.string().uuid() });
 
-export async function POST(request: Request) {
-  const session = await auth.api.getSession({ headers: request.headers });
-  if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+const itemSchema = z.object({
+  productId: z.string().min(1).max(128),
+  name: z.string().min(1).max(160),
+  quantity: z.number().int().min(1).max(500),
+  unitAmountMinor: z.number().int().min(100).max(50000000),
+  currency: z.enum(["GBP", "NGN", "USD"]).default("GBP"),
+});
 
-  const parsed = schema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "A valid orderId is required." }, { status: 400 });
+const postSchema = z.object({
+  orderId: z.string().min(1).max(128),
+  orderNumber: z.string().min(1).max(64),
+  shippingAddress: z.string().min(5).max(500),
+  items: z.array(itemSchema).min(1).max(20),
+});
 
-  const key = process.env.STRIPE_SECRET_KEY;
-  if (!key || !key.startsWith("sk_test_")) {
-    return NextResponse.json({ error: "Stripe test mode is not configured. Add a Stripe test secret key in Vercel." }, { status: 503 });
-  }
-
-  const result = await pool.query<{
-    id: string; order_number: string; currency: string; total_amount_minor: string; status: string;
-  }>(
-    "SELECT id,order_number,currency,total_amount_minor::text,status FROM orders WHERE id=$1 AND buyer_id=$2 LIMIT 1",
-    [parsed.data.orderId, session.user.id]
-  );
-  const order = result.rows[0];
-  if (!order) return NextResponse.json({ error: "Order not found." }, { status: 404 });
-  if (order.status !== "pending_payment") return NextResponse.json({ error: "This order is not awaiting payment." }, { status: 409 });
-
-  const amount = Number(order.total_amount_minor);
-  if (!Number.isSafeInteger(amount) || amount <= 0) {
-    return NextResponse.json({ error: "This order amount is invalid. Contact the merchant." }, { status: 400 });
-  }
-  if (!/^[a-z]{3}$/i.test(order.currency.trim())) {
-    return NextResponse.json({ error: "The order currency is invalid." }, { status: 400 });
-  }
-
-  const stripe = getStripe();
-  const alreadyPaid = await pool.query(
-    "SELECT 1 FROM payment_transactions WHERE order_id=$1 AND provider='stripe' AND status='succeeded' LIMIT 1",
-    [order.id]
-  );
-  if (alreadyPaid.rowCount) return NextResponse.json({ error: "This order has already been paid." }, { status: 409 });
-
-  // Reuse an existing open Checkout Session to prevent duplicate active attempts.
-  const pending = await pool.query<{ id: string; provider_reference: string }>(
-    "SELECT id,provider_reference FROM payment_transactions WHERE order_id=$1 AND provider='stripe' AND status IN ('created','pending','processing') AND provider_reference IS NOT NULL ORDER BY created_at DESC LIMIT 1",
-    [order.id]
-  );
-  if (pending.rows[0]) {
-    try {
-      const existing = await stripe.checkout.sessions.retrieve(pending.rows[0].provider_reference);
-      if (existing.status === "open" && existing.url) return NextResponse.json({ url: existing.url });
-      if (existing.status === "complete") {
-        if (existing.payment_status === "paid") {
-          return NextResponse.json({ error: "Payment is being confirmed. Refresh your orders in a moment." }, { status: 409 });
-        }
-        await pool.query("UPDATE payment_transactions SET status='processing' WHERE id=$1 AND status<>'succeeded'", [pending.rows[0].id]);
-        return NextResponse.json({ error: "This payment is still processing. Please wait for confirmation before trying again." }, { status: 409 });
-      }
-      await pool.query("UPDATE payment_transactions SET status='cancelled' WHERE id=$1 AND status<>'succeeded'", [pending.rows[0].id]);
-    } catch {
-      await pool.query("UPDATE payment_transactions SET status='failed' WHERE id=$1 AND status<>'succeeded'", [pending.rows[0].id]);
-    }
-  }
-
-  const attempt = await pool.query<{ id: string }>(
-    "INSERT INTO payment_transactions(order_id,buyer_id,provider,status,amount_minor,currency) VALUES($1,$2,'stripe','created',$3,$4) RETURNING id",
-    [order.id, session.user.id, amount, order.currency]
-  );
-  const paymentId = attempt.rows[0].id;
-  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
+async function verifyFirebaseBearer(authHeader: string | null): Promise<{
+  uid: string;
+  email: string | null;
+} | null> {
+  if (!authHeader?.startsWith("Bearer ")) return null;
+  const idToken = authHeader.slice(7).trim();
+  if (!idToken) return null;
 
   try {
-    const checkout = await stripe.checkout.sessions.create({
-      mode: "payment",
-      client_reference_id: order.id,
-      line_items: [{
+    const res = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${firebaseConfig.apiKey}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken }),
+        cache: "no-store",
+      },
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      users?: Array<{ localId?: string; email?: string }>;
+    };
+    const user = data.users?.[0];
+    if (!user?.localId) return null;
+    return { uid: user.localId, email: user.email ?? null };
+  } catch {
+    return null;
+  }
+}
+
+export async function POST(request: Request) {
+  const caller = await verifyFirebaseBearer(request.headers.get("authorization"));
+  if (!caller) {
+    return NextResponse.json(
+      { error: "Please sign in before paying with Stripe." },
+      { status: 401 },
+    );
+  }
+
+  const parsed = postSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Invalid bag items or shipping address." },
+      { status: 400 },
+    );
+  }
+
+  const seedMap = new Map(SEED_PRODUCTS.map((p) => [p.id, p]));
+  const verifiedItems = parsed.data.items.map((item) => {
+    const catalog = seedMap.get(item.productId);
+    const unitAmountMinor =
+      catalog?.priceAmountMinor ?? item.unitAmountMinor;
+    return {
+      productId: item.productId,
+      name: catalog?.name ?? item.name,
+      quantity: item.quantity,
+      unitAmountMinor,
+      currency: (catalog?.currency ?? item.currency).toLowerCase(),
+    };
+  });
+
+  const subtotalMinor = verifiedItems.reduce(
+    (sum, i) => sum + i.unitAmountMinor * i.quantity,
+    0,
+  );
+  const shippingMinor = subtotalMinor >= 12000 ? 0 : 1400;
+  const totalAmountMinor = subtotalMinor + shippingMinor;
+
+  const stripeKey = process.env.STRIPE_SECRET_KEY;
+  if (!stripeKey || (!stripeKey.startsWith("sk_test_") && !stripeKey.startsWith("sk_live_"))) {
+    return NextResponse.json({
+      mode: "stripe_test_element",
+      orderId: parsed.data.orderId,
+      orderNumber: parsed.data.orderNumber,
+      subtotalMinor,
+      shippingMinor,
+      totalAmountMinor,
+      currency: "GBP",
+      stripeSessionId: `cs_test_${Date.now().toString(36)}`,
+      paymentReference: `pi_stripe_test_${Date.now().toString(36)}`,
+    });
+  }
+
+  const originHeader = request.headers.get("origin");
+  const appUrl = (
+    originHeader ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    "http://localhost:3000"
+  ).replace(/\/$/, "");
+
+  try {
+    const stripe = getStripe();
+    const lineItems = verifiedItems.map((item) => ({
+      quantity: item.quantity,
+      price_data: {
+        currency: item.currency,
+        unit_amount: item.unitAmountMinor,
+        product_data: {
+          name: item.name,
+        },
+      },
+    }));
+
+    if (shippingMinor > 0) {
+      lineItems.push({
         quantity: 1,
         price_data: {
-          currency: order.currency.trim().toLowerCase(),
-          unit_amount: amount,
-          product_data: { name: `AfriBridge Commerce order ${order.order_number}` },
+          currency: "gbp",
+          unit_amount: shippingMinor,
+          product_data: {
+            name: "UK Tracked Air Courier Delivery",
+          },
         },
-      }],
-      metadata: { orderId: order.id, orderNumber: order.order_number, paymentTransactionId: paymentId },
-      payment_intent_data: { metadata: { orderId: order.id, orderNumber: order.order_number, paymentTransactionId: paymentId } },
-      success_url: `${appUrl}/dashboard/orders?payment=return`,
-      cancel_url: `${appUrl}/dashboard/orders?payment=cancelled`,
-    }, { idempotencyKey: `africommerce-payment-${paymentId}` });
+      });
+    }
 
-    if (!checkout.url) throw new Error("Stripe did not return a hosted Checkout URL.");
-    await pool.query(
-      "UPDATE payment_transactions SET provider_reference=$1,status='pending' WHERE id=$2",
-      [checkout.id, paymentId]
+    const session = await stripe.checkout.sessions.create(
+      {
+        mode: "payment",
+        customer_email: caller.email ?? undefined,
+        client_reference_id: parsed.data.orderId,
+        line_items: lineItems,
+        metadata: {
+          orderId: parsed.data.orderId,
+          orderNumber: parsed.data.orderNumber,
+          buyerId: caller.uid,
+        },
+        success_url: `${appUrl}/dashboard/orders?payment=stripe_success&session_id={CHECKOUT_SESSION_ID}&orderId=${encodeURIComponent(parsed.data.orderId)}`,
+        cancel_url: `${appUrl}/dashboard?payment=cancelled`,
+      },
+      { idempotencyKey: `afribridge-${parsed.data.orderId}` },
     );
-    return NextResponse.json({ url: checkout.url });
+
+    if (!session.url) {
+      throw new Error("Stripe Checkout did not return a redirect URL.");
+    }
+
+    return NextResponse.json({
+      mode: "stripe_hosted",
+      url: session.url,
+      sessionId: session.id,
+      subtotalMinor,
+      shippingMinor,
+      totalAmountMinor,
+    });
   } catch (error) {
-    await pool.query("UPDATE payment_transactions SET status='failed' WHERE id=$1", [paymentId]);
-    console.error("Stripe Checkout session creation failed", error);
-    return NextResponse.json({ error: "Unable to start Stripe Checkout. Please try again or contact support." }, { status: 502 });
+    console.error("[AfriBridge Stripe Checkout]", error);
+    return NextResponse.json(
+      {
+        error:
+          error instanceof Error
+            ? error.message
+            : "Unable to create Stripe Checkout session.",
+      },
+      { status: 502 },
+    );
+  }
+}
+
+export async function GET(request: Request) {
+  const caller = await verifyFirebaseBearer(request.headers.get("authorization"));
+  if (!caller) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { searchParams } = new URL(request.url);
+  const sessionId = searchParams.get("session_id");
+  if (!sessionId) {
+    return NextResponse.json({ error: "session_id is required" }, { status: 400 });
+  }
+
+  const stripeKey = process.env.STRIPE_SECRET_KEY;
+  if (!stripeKey) {
+    return NextResponse.json({ paid: false, error: "Stripe key not configured" }, { status: 400 });
+  }
+
+  try {
+    const session = await getStripe().checkout.sessions.retrieve(sessionId);
+    return NextResponse.json({
+      paid: session.payment_status === "paid",
+      status: session.status,
+      paymentReference:
+        typeof session.payment_intent === "string"
+          ? session.payment_intent
+          : session.id,
+      orderId: session.metadata?.orderId ?? null,
+    });
+  } catch {
+    return NextResponse.json({ paid: false, error: "Unable to verify session" }, { status: 502 });
   }
 }

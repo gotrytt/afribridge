@@ -1,0 +1,205 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Public profile and role metadata for an AfriBridge user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "roles": { "type": "array", "description": "Assigned platform roles." },
+        "isSeedUser": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "roles", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII record for a user (email, phone, shipping address).",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "shippingAddress": { "type": "string", "maxLength": 400 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Marketplace product category.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 100 },
+        "slug": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 500 },
+        "icon": { "type": "string", "maxLength": 16 },
+        "makersLabel": { "type": "string", "maxLength": 60 },
+        "active": { "type": "boolean" }
+      },
+      "required": ["id", "name", "slug", "description", "icon", "makersLabel", "active"]
+    },
+    "Merchant": {
+      "title": "Merchant",
+      "description": "Nigerian maker or SME storefront profile.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 140 },
+        "slug": { "type": "string", "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "submitted", "under_review", "needs_information", "approved", "rejected", "suspended"]
+        },
+        "ownerUserId": { "type": "string", "maxLength": 128 },
+        "ownerRole": { "type": "string", "enum": ["owner", "manager", "catalogue_editor"] },
+        "contactEmail": { "type": "string", "maxLength": 200 },
+        "contactPhone": { "type": "string", "maxLength": 40 },
+        "businessAddress": { "type": "string", "maxLength": 300 },
+        "city": { "type": "string", "maxLength": 100 },
+        "verificationNotes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "slug", "description", "status", "ownerUserId", "ownerRole", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Nigerian export product listing available for immediate purchase.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "organizationId": { "type": "string", "maxLength": 128 },
+        "ownerUserId": { "type": "string", "maxLength": 128 },
+        "categoryId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 160 },
+        "slug": { "type": "string", "maxLength": 180 },
+        "description": { "type": "string", "maxLength": 4000 },
+        "priceAmountMinor": { "type": "integer" },
+        "currency": { "type": "string", "enum": ["GBP", "NGN", "USD"] },
+        "minimumOrderQuantity": { "type": "integer" },
+        "stockQuantity": { "type": "integer" },
+        "leadTimeDays": { "type": "integer" },
+        "shippingInformation": { "type": "string", "maxLength": 1000 },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["draft", "published", "archived"] },
+        "featured": { "type": "boolean" },
+        "rating": { "type": "string", "maxLength": 16 },
+        "badge": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "organizationId", "ownerUserId", "name", "slug", "description", "currency", "minimumOrderQuantity", "status", "featured", "rating", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Direct buyer order paid via Stripe with shipping and fulfillment tracking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "orderNumber": { "type": "string", "maxLength": 64 },
+        "buyerId": { "type": "string", "maxLength": 128 },
+        "organizationId": { "type": "string", "maxLength": 128 },
+        "merchantOwnerId": { "type": "string", "maxLength": 128 },
+        "status": {
+          "type": "string",
+          "enum": ["pending_payment", "payment_processing", "confirmed", "processing", "ready_for_dispatch", "dispatched", "delivered", "completed", "cancelled", "disputed", "refunded"]
+        },
+        "currency": { "type": "string", "enum": ["GBP", "NGN", "USD"] },
+        "subtotalMinor": { "type": "integer" },
+        "shippingMinor": { "type": "integer" },
+        "totalAmountMinor": { "type": "integer" },
+        "shippingAddress": { "type": "string", "maxLength": 500 },
+        "paymentProvider": { "type": "string", "enum": ["stripe"] },
+        "paymentStatus": { "type": "string", "enum": ["created", "pending", "processing", "succeeded", "failed", "cancelled", "partially_refunded", "refunded", "disputed"] },
+        "paymentReference": { "type": "string", "maxLength": 200 },
+        "stripeSessionId": { "type": "string", "maxLength": 200 },
+        "paidAt": { "type": "string", "maxLength": 64 },
+        "items": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "orderNumber", "buyerId", "organizationId", "merchantOwnerId", "status", "currency", "subtotalMinor", "shippingMinor", "totalAmountMinor", "shippingAddress", "paymentProvider", "paymentStatus", "items", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable operational audit log entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "actorId": { "type": "string", "maxLength": 128 },
+        "organizationId": { "type": "string", "maxLength": 128 },
+        "action": { "type": "string", "maxLength": 120 },
+        "entityType": { "type": "string", "maxLength": 80 },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actorId", "action", "entityType", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Elevated platform administrator directory entry.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "SeedMeta": {
+      "title": "SeedMeta",
+      "description": "Marketplace seed state marker.",
+      "type": "object",
+      "properties": {
+        "seededBy": { "type": "string", "maxLength": 128 },
+        "productCount": { "type": "integer" },
+        "userCount": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["seededBy", "productCount", "userCount", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Public user profile and roles."
+    },
+    "/users/{userId}/private/info": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated PII document for user email, phone, and address."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Administrator registry."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Marketplace category definitions."
+    },
+    "/merchants/{merchantId}": {
+      "schema": { "$ref": "#/entities/Merchant" },
+      "description": "Merchant organizations."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Direct-purchase product listings."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Direct Stripe orders and fulfillment status."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Audit log trail."
+    },
+    "/seedMeta/{metaId}": {
+      "schema": { "$ref": "#/entities/SeedMeta" },
+      "description": "Marketplace seed state markers."
+    }
+  }
+}

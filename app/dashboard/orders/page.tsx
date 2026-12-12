@@ -1,43 +1,228 @@
+"use client";
+
+import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
-import { pool } from "@/lib/db";
+import { useRouter, useSearchParams } from "next/navigation";
+import { CheckCircle2, Package, ShoppingBag } from "lucide-react";
+import { SiteHeader } from "@/components/site-header";
+import {
+  confirmStripeOrderPayment,
+  formatMoney,
+  listBuyerOrders,
+  type EnrichedOrder,
+} from "@/lib/firebase/firestore";
+import { useFirebase } from "@/lib/firebase/provider";
 import { PayOrderButton } from "./pay-button";
 
-export const dynamic = "force-dynamic";
-type Order = {
-  id: string; order_number: string; status: string; currency: string; total_amount_minor: string;
-  created_at: Date; merchant_name: string; payment_status: string | null;
-};
+function BuyerOrdersInner() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const { authReady, firebaseUser } = useFirebase();
 
-export default async function BuyerOrdersPage({ searchParams }: { searchParams: Promise<{ payment?: string }> }) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) redirect("/sign-in");
-  const params = await searchParams;
-  const result = await pool.query<Order>(
-    `SELECT o.id,o.order_number,o.status,o.currency,o.total_amount_minor::text,o.created_at,
-      org.name AS merchant_name,
-      (SELECT pt.status FROM payment_transactions pt WHERE pt.order_id=o.id ORDER BY pt.created_at DESC LIMIT 1) AS payment_status
-     FROM orders o JOIN organizations org ON org.id=o.organization_id
-     WHERE o.buyer_id=$1 ORDER BY o.created_at DESC`,
-    [session.user.id]
+  const [orders, setOrders] = useState<EnrichedOrder[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [banner, setBanner] = useState<string | null>(null);
+
+  const loadOrders = useCallback(async () => {
+    if (!firebaseUser) return;
+    setLoading(true);
+    try {
+      const list = await listBuyerOrders(firebaseUser.uid);
+      setOrders(list);
+    } finally {
+      setLoading(false);
+    }
+  }, [firebaseUser]);
+
+  useEffect(() => {
+    if (authReady && !firebaseUser) {
+      router.replace("/sign-in?next=/dashboard/orders");
+    }
+  }, [authReady, firebaseUser, router]);
+
+  useEffect(() => {
+    if (!authReady || !firebaseUser) return;
+
+    const payment = searchParams.get("payment");
+    const sessionId = searchParams.get("session_id");
+    const orderId = searchParams.get("orderId");
+
+    if (payment === "stripe_success" && sessionId && orderId) {
+      firebaseUser
+        .getIdToken()
+        .then((token) =>
+          fetch(
+            `/api/payments/checkout?session_id=${encodeURIComponent(sessionId)}`,
+            { headers: { Authorization: `Bearer ${token}` } },
+          ),
+        )
+        .then((r) => r.json())
+        .then(async (data: { paid?: boolean; paymentReference?: string }) => {
+          if (data.paid) {
+            await confirmStripeOrderPayment({
+              orderId,
+              paymentReference: data.paymentReference || sessionId,
+              stripeSessionId: sessionId,
+            });
+            setBanner("Stripe payment confirmed. Your order is now being prepared.");
+          }
+          await loadOrders();
+        })
+        .catch(() => {
+          void loadOrders();
+        });
+    } else {
+      void loadOrders();
+    }
+  }, [authReady, firebaseUser, searchParams, loadOrders]);
+
+  if (!authReady || !firebaseUser) {
+    return (
+      <main className="min-h-screen bg-[#faf9f6]">
+        <SiteHeader />
+        <div className="max-w-5xl mx-auto px-6 py-10 space-y-4">
+          <div className="h-10 w-48 skeleton-line" />
+          <div className="h-44 w-full skeleton-line rounded-2xl" />
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="min-h-screen bg-[#faf9f6] flex flex-col">
+      <SiteHeader />
+
+      <section className="max-w-5xl w-full mx-auto px-6 py-10 space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[rgba(20,33,26,0.09)] pb-5">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#b85d38]">
+              Stripe Order History
+            </p>
+            <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-[#14211a]">
+              Your orders & deliveries
+            </h1>
+          </div>
+          <Link href="/dashboard" className="btn btn-primary">
+            <ShoppingBag className="w-4 h-4" />
+            <span>Continue shopping</span>
+          </Link>
+        </div>
+
+        {banner && (
+          <div
+            role="status"
+            className="p-4 rounded-xl bg-[#eef7f0] border border-[#cfe5d4] text-[#176b4b] text-sm flex items-center gap-2"
+          >
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{banner}</span>
+          </div>
+        )}
+
+        {loading ? (
+          <div className="space-y-4">
+            {[1, 2].map((n) => (
+              <div key={n} className="h-40 skeleton-line rounded-2xl" />
+            ))}
+          </div>
+        ) : orders.length === 0 ? (
+          <div className="surface-card p-12 text-center">
+            <Package className="w-10 h-10 mx-auto text-[#8a978e]" />
+            <h2 className="mt-4 text-xl font-bold text-[#14211a]">
+              No orders placed yet
+            </h2>
+            <p className="mt-2 text-sm text-[#5c6a61]">
+              Add products to your bag in the Buyer Store and check out directly
+              with Stripe.
+            </p>
+            <Link href="/dashboard" className="btn btn-primary mt-6">
+              Browse ready-to-buy products
+            </Link>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {orders.map((order) => (
+              <article key={order.id} className="surface-card p-6 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[rgba(20,33,26,0.07)] pb-4">
+                  <div>
+                    <p className="text-xs text-[#5c6a61]">
+                      {order.merchantName} ·{" "}
+                      <span className="num">
+                        {new Date(order.createdAt).toLocaleDateString("en-GB")}
+                      </span>
+                    </p>
+                    <h2 className="text-lg font-bold num text-[#14211a]">
+                      {order.orderNumber}
+                    </h2>
+                  </div>
+                  <div className="text-left sm:text-right">
+                    <div className="text-xl font-extrabold num text-[#14211a]">
+                      {formatMoney(order.totalAmountMinor, order.currency)}
+                    </div>
+                    <div className="text-xs font-semibold text-[#176b4b] capitalize mt-0.5">
+                      {order.status.replace(/_/g, " ")} · Stripe{" "}
+                      {order.paymentStatus}
+                    </div>
+                  </div>
+                </div>
+
+                {order.items.length > 0 && (
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    {order.items.map((item, idx) => (
+                      <div
+                        key={`${order.id}-${idx}`}
+                        className="flex items-center gap-3 p-2.5 rounded-xl bg-[#faf9f6] border border-[rgba(20,33,26,0.06)]"
+                      >
+                        <img
+                          src={
+                            item.imageUrl || "/images/products/adire-kimono.jpg"
+                          }
+                          alt={item.name}
+                          referrerPolicy="no-referrer"
+                          className="w-12 h-12 rounded-lg object-cover shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-[#14211a] truncate">
+                            {item.name}
+                          </p>
+                          <p className="text-xs text-[#5c6a61] num">
+                            Qty {item.quantity} ×{" "}
+                            {formatMoney(item.unitAmountMinor, order.currency)}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2 text-xs text-[#5c6a61]">
+                  <div>
+                    <span>Ship to: </span>
+                    <span className="text-[#14211a] font-medium">
+                      {order.shippingAddress}
+                    </span>
+                    {order.paymentReference && (
+                      <span className="block mt-1 num">
+                        Stripe Ref: {order.paymentReference}
+                      </span>
+                    )}
+                  </div>
+                  {order.status === "pending_payment" && (
+                    <PayOrderButton order={order} onPaid={loadOrders} />
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+    </main>
   );
-  const stripeEnabled = Boolean(process.env.STRIPE_SECRET_KEY?.startsWith("sk_test_"));
-  const money = (v: string, c: string) => new Intl.NumberFormat("en-GB", { style: "currency", currency: c.trim() }).format(Number(v) / 100);
+}
 
-  return <main style={{ minHeight: "100vh", background: "#f8f7f2" }}>
-    <header className="site-header"><div className="header-inner"><Link href="/dashboard" className="brand">← Dashboard</Link><Link href="/marketplace">Marketplace</Link></div></header>
-    <section className="section">
-      <p className="section-kicker">BUYER WORKSPACE</p><h1 style={{ fontSize: 38 }}>Your orders</h1>
-      <p style={{ color: "#68756e" }}>Track accepted quotations and payment confirmation.</p>
-      {params.payment === "return" && <div role="status" style={{ marginTop: 18, padding: 16, background: "#eef7f0", border: "1px solid #cfe5d4", borderRadius: 12, color: "#185c37" }}>You have returned from Stripe Checkout. Your payment is being verified securely. This page will show the confirmed status after Stripe sends its signed webhook.</div>}
-      {params.payment === "cancelled" && <div role="status" style={{ marginTop: 18, padding: 16, background: "#fff8ed", border: "1px solid #f1dfc4", borderRadius: 12, color: "#80551b" }}>Checkout was cancelled. Your order remains unpaid; you can try again below.</div>}
-      {result.rows.length === 0 ? <div style={{ marginTop: 24, padding: 26, background: "#fff", borderRadius: 14 }}>You have no orders yet. <Link href="/marketplace" style={{ color: "#176b4b", fontWeight: 700 }}>Explore the marketplace.</Link></div> :
-        <div style={{ display: "grid", gap: 14, marginTop: 24 }}>{result.rows.map(o => <article key={o.id} style={{ padding: 22, background: "#fff", border: "1px solid #e8e9e2", borderRadius: 16, display: "flex", justifyContent: "space-between", gap: 18, flexWrap: "wrap", alignItems: "center" }}>
-          <div><strong>{o.order_number}</strong><p style={{ fontSize: 13, color: "#68756e", marginTop: 5 }}>{o.merchant_name} · {new Date(o.created_at).toLocaleDateString("en-GB")}</p><p style={{ fontSize: 13, marginTop: 5 }}>Order: {o.status.replaceAll("_", " ")} · Payment: {o.payment_status || "not started"}</p><strong style={{ display: "block", marginTop: 8 }}>{money(o.total_amount_minor, o.currency)}</strong></div>
-          {o.status === "pending_payment" && <PayOrderButton orderId={o.id} enabled={stripeEnabled} />}
-        </article>)}</div>}
-    </section>
-  </main>;
+export default function BuyerOrdersPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-[#faf9f6]" />}>
+      <BuyerOrdersInner />
+    </Suspense>
+  );
 }

@@ -1,0 +1,58 @@
+import type { DemoCategory } from "./types";
+
+export const SEED_CATEGORIES: DemoCategory[] = [
+  {
+    id: "11111111-1111-4111-8111-111111111101",
+    name: "Fashion & Textiles",
+    slug: "fashion-textiles",
+    description: "Hand-dyed Adire, woven Aso-Oke and contemporary Nigerian tailoring.",
+    icon: "🧵",
+    makersLabel: "120+ makers",
+    active: true,
+  },
+  {
+    id: "11111111-1111-4111-8111-111111111102",
+    name: "Home & Living",
+    slug: "home-living",
+    description: "Handwoven baskets, table linens and artisanal homewares.",
+    icon: "🧺",
+    makersLabel: "85+ makers",
+    active: true,
+  },
+  {
+    id: "11111111-1111-4111-8111-111111111103",
+    name: "Art & Crafts",
+    slug: "art-crafts",
+    description: "Sculptural pottery, carved hardwoods and heritage studio objects.",
+    icon: "🎨",
+    makersLabel: "64+ makers",
+    active: true,
+  },
+  {
+    id: "11111111-1111-4111-8111-111111111104",
+    name: "Beauty & Care",
+    slug: "beauty-care",
+    description: "Cold-pressed shea, baobab oils and small-batch Nigerian botanicals.",
+    icon: "🌿",
+    makersLabel: "48+ makers",
+    active: true,
+  },
+  {
+    id: "11111111-1111-4111-8111-111111111105",
+    name: "Food & Pantry",
+    slug: "food-pantry",
+    description: "Small-batch spice blends, dried hibiscus and regional pantry staples.",
+    icon: "🌶️",
+    makersLabel: "72+ makers",
+    active: true,
+  },
+  {
+    id: "11111111-1111-4111-8111-111111111106",
+    name: "Leather Goods",
+    slug: "leather-goods",
+    description: "Vegetable-tanned Kano leather footwear and travel accessories.",
+    icon: "👜",
+    makersLabel: "36+ makers",
+    active: true,
+  },
+];

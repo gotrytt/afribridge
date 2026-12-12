@@ -1,16 +1,198 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
-import { pool } from "@/lib/db";
-import { setProductVisibility } from "@/app/merchant/products/actions";
-export const dynamic="force-dynamic";
-type Product={id:string;name:string;slug:string;status:string;price_amount:string|null;currency:string;created_at:Date};
-export default async function MerchantDashboardPage(){
- const session=await auth.api.getSession({headers:await headers()});if(!session)redirect("/sign-in");
- const org=await pool.query<{id:string;name:string;status:string;role:string;verification_notes:string|null}>(`SELECT o.id,o.name,o.status,m.role,mp.verification_notes FROM organization_members m JOIN organizations o ON o.id=m.organization_id LEFT JOIN merchant_profiles mp ON mp.organization_id=o.id WHERE m.user_id=$1 ORDER BY m.created_at DESC LIMIT 1`,[session.user.id]);
- if(!org.rowCount)redirect("/merchant/apply");
- const organization=org.rows[0];
- const products=await pool.query<Product>("SELECT id,name,slug,status,price_amount::text,currency,created_at FROM products WHERE organization_id=$1 ORDER BY created_at DESC",[organization.id]);
- return <main style={{minHeight:"100vh",background:"#f8f7f2"}}><header className="site-header"><div className="header-inner"><Link href="/" className="brand"><span className="brand-mark">A</span>AfriBridge Commerce</Link><Link href="/dashboard">Buyer account</Link></div></header><section className="section"><p className="section-kicker">MERCHANT WORKSPACE</p><h1 style={{fontSize:38,letterSpacing:-1.5}}>{organization.name}</h1><p style={{color:"#68756e"}}>Business status: <strong>{organization.status.replaceAll("_"," ")}</strong></p>{organization.status!=="approved"&&<div style={{marginTop:18,padding:18,background:"#fff5dc",borderRadius:12,color:"#79530d"}}>Your store is not yet approved. Products cannot be published until an administrator completes the review.{organization.verification_notes&&<p style={{marginTop:8}}>Review note: {organization.verification_notes}</p>}</div>}<div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap",marginTop:30}}><div><h2 style={{fontSize:24}}>Your products</h2><Link href="/merchant/inquiries" style={{color:"#176b4b",fontWeight:700,fontSize:13}}>View quotation requests →</Link><Link href="/merchant/orders" style={{color:"#176b4b",fontWeight:700,fontSize:13}}>Manage customer orders →</Link></div>{organization.status==="approved"&&<Link href="/merchant/products/new" className="btn btn-primary">Add product</Link>}</div>{products.rows.length===0?<div style={{marginTop:16,padding:26,background:"#fff",borderRadius:14,border:"1px solid #e8e9e2"}}>You have not added any products yet.</div>:<div style={{display:"grid",gap:12,marginTop:16}}>{products.rows.map(p=><article key={p.id} style={{padding:18,background:"#fff",border:"1px solid #e8e9e2",borderRadius:14,display:"flex",justifyContent:"space-between",gap:14,flexWrap:"wrap",alignItems:"center"}}><div><strong>{p.name}</strong><p style={{fontSize:13,color:"#68756e",marginTop:5}}>/{p.slug} · {p.status} · {p.price_amount===null?"Price on request":new Intl.NumberFormat("en-GB",{style:"currency",currency:p.currency}).format(Number(p.price_amount)/100)}</p></div><form action={setProductVisibility} style={{display:"flex",gap:8,alignItems:"center"}}><input type="hidden" name="productId" value={p.id}/><select name="status" defaultValue={p.status} aria-label={`Visibility for ${p.name}`} style={{padding:10,border:"1px solid #dfe4dc",borderRadius:8}}><option value="draft">Draft</option><option value="published" disabled={organization.status!=="approved"}>Published</option><option value="archived">Archived</option></select><button className="btn btn-light">Save</button></form></article>)}</div>}</section></main>;
+import { useRouter } from "next/navigation";
+import { Package, Plus, ShoppingBag, Store } from "lucide-react";
+import { SiteHeader } from "@/components/site-header";
+import { SignOutButton } from "@/components/sign-out-button";
+import type { DemoMerchant, DemoOrder, DemoProduct } from "@/lib/demo-data/types";
+import {
+  formatMoney,
+  getMerchantByOwner,
+  listMerchantOrders,
+  listMerchantProducts,
+} from "@/lib/firebase/firestore";
+import { useFirebase } from "@/lib/firebase/provider";
+
+export default function MerchantDashboardPage() {
+  const router = useRouter();
+  const { authReady, firebaseUser } = useFirebase();
+
+  const [merchant, setMerchant] = useState<DemoMerchant | null>(null);
+  const [products, setProducts] = useState<DemoProduct[]>([]);
+  const [orders, setOrders] = useState<DemoOrder[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (authReady && !firebaseUser) {
+      router.replace("/sign-in?next=/merchant/dashboard");
+    }
+  }, [authReady, firebaseUser, router]);
+
+  useEffect(() => {
+    if (!authReady || !firebaseUser) return;
+    let active = true;
+    Promise.all([
+      getMerchantByOwner(firebaseUser.uid),
+      listMerchantProducts(firebaseUser.uid).catch(() => []),
+      listMerchantOrders(firebaseUser.uid).catch(() => []),
+    ])
+      .then(([m, prods, ords]) => {
+        if (!active) return;
+        setMerchant(m);
+        setProducts(prods);
+        setOrders(ords);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [authReady, firebaseUser]);
+
+  if (!authReady || !firebaseUser || loading) {
+    return (
+      <main className="min-h-screen bg-[#faf9f6]">
+        <SiteHeader />
+        <div className="max-w-6xl mx-auto px-6 py-10 space-y-4">
+          <div className="h-10 w-60 skeleton-line" />
+          <div className="grid sm:grid-cols-3 gap-4">
+            <div className="h-32 skeleton-line rounded-2xl" />
+            <div className="h-32 skeleton-line rounded-2xl" />
+            <div className="h-32 skeleton-line rounded-2xl" />
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="min-h-screen bg-[#faf9f6] flex flex-col">
+      <SiteHeader />
+
+      <section className="max-w-6xl w-full mx-auto px-6 py-10 space-y-8">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[rgba(20,33,26,0.09)] pb-5">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#b85d38]">
+              Merchant Workspace
+            </p>
+            <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-[#14211a]">
+              {merchant ? merchant.name : "Your Maker Storefront"}
+            </h1>
+            <p className="mt-1 text-sm text-[#5c6a61]">
+              {merchant
+                ? `Status: ${merchant.status.replace(/_/g, " ")} · ${merchant.city ?? "Nigeria"}`
+                : "Apply once to publish products for immediate Stripe checkout."}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            {merchant?.status === "approved" && (
+              <Link href="/merchant/products/new" className="btn btn-primary">
+                <Plus className="w-4 h-4" />
+                <span>Add Product</span>
+              </Link>
+            )}
+            <Link href="/merchant/orders" className="btn btn-secondary">
+              <ShoppingBag className="w-4 h-4" />
+              <span>Stripe Orders ({orders.length})</span>
+            </Link>
+            <SignOutButton />
+          </div>
+        </div>
+
+        {!merchant ? (
+          <div className="surface-card p-10 text-center space-y-4">
+            <Store className="w-10 h-10 mx-auto text-[#176b4b]" />
+            <h2 className="text-xl font-bold text-[#14211a]">
+              No merchant storefront registered yet
+            </h2>
+            <p className="text-sm text-[#5c6a61] max-w-md mx-auto">
+              Submit your business profile to list products on AfriBridge and
+              receive direct GBP orders via Stripe.
+            </p>
+            <Link href="/merchant/apply" className="btn btn-primary">
+              Apply as a Merchant
+            </Link>
+          </div>
+        ) : (
+          <>
+            <div className="grid sm:grid-cols-3 gap-4">
+              <div className="surface-card p-5">
+                <p className="text-xs text-[#5c6a61]">Published & Draft Listings</p>
+                <p className="mt-1 text-3xl font-extrabold num text-[#14211a]">
+                  {products.length}
+                </p>
+              </div>
+              <div className="surface-card p-5">
+                <p className="text-xs text-[#5c6a61]">Stripe Orders Received</p>
+                <p className="mt-1 text-3xl font-extrabold num text-[#14211a]">
+                  {orders.length}
+                </p>
+              </div>
+              <div className="surface-card p-5">
+                <p className="text-xs text-[#5c6a61]">Verification State</p>
+                <p className="mt-1 text-xl font-bold capitalize text-[#176b4b]">
+                  {merchant.status.replace(/_/g, " ")}
+                </p>
+              </div>
+            </div>
+
+            <div className="surface-card overflow-hidden">
+              <div className="px-6 py-4 border-b border-[rgba(20,33,26,0.09)] flex items-center justify-between">
+                <h2 className="text-lg font-bold text-[#14211a]">
+                  Your Product Catalogue
+                </h2>
+                {merchant.status === "approved" && (
+                  <Link
+                    href="/merchant/products/new"
+                    className="text-sm font-semibold text-[#176b4b] hover:underline"
+                  >
+                    + New listing
+                  </Link>
+                )}
+              </div>
+
+              {products.length === 0 ? (
+                <div className="p-10 text-center text-sm text-[#5c6a61]">
+                  <Package className="w-8 h-8 mx-auto text-[#8a978e] mb-2" />
+                  No products published yet.
+                </div>
+              ) : (
+                <div className="divide-y divide-[rgba(20,33,26,0.07)]">
+                  {products.map((p) => (
+                    <div
+                      key={p.id}
+                      className="px-6 py-4 flex items-center justify-between gap-4"
+                    >
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        <img
+                          src={p.imageUrl || "/images/products/adire-kimono.jpg"}
+                          alt={p.name}
+                          referrerPolicy="no-referrer"
+                          className="w-12 h-12 rounded-lg object-cover shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-[#14211a] truncate">
+                            {p.name}
+                          </p>
+                          <p className="text-xs text-[#5c6a61] capitalize">
+                            {p.status} · MOQ {p.minimumOrderQuantity}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="num text-sm font-bold text-[#14211a] shrink-0">
+                        {formatMoney(p.priceAmountMinor, p.currency)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </>
+        )}
+      </section>
+    </main>
+  );
 }

@@ -1,0 +1,8 @@
+{
+  "name": "AfriBridge Commerce",
+  "description": "AI-powered cross-border e-commerce marketplace connecting Nigerian makers and SMEs with buyers in the diaspora.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

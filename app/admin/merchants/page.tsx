@@ -1,14 +1,106 @@
-import Link from "next/link";
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
-import { pool } from "@/lib/db";
-import { reviewMerchantApplication } from "./actions";
-export const dynamic="force-dynamic";
-type Merchant={id:string;name:string;slug:string;description:string|null;created_at:Date;contact_email:string|null;contact_phone:string|null;business_address:string|null;city:string|null;verification_notes:string|null};
-export default async function AdminMerchantsPage(){
- const session=await auth.api.getSession({headers:await headers()});if(!session)redirect("/sign-in");
- const admin=await pool.query("SELECT 1 FROM user_roles WHERE user_id=$1 AND role='admin' LIMIT 1",[session.user.id]);if(!admin.rowCount)redirect("/dashboard");
- const result=await pool.query<Merchant>(`SELECT o.id,o.name,o.slug,o.description,o.created_at,mp.contact_email,mp.contact_phone,mp.business_address,mp.city,mp.verification_notes FROM organizations o LEFT JOIN merchant_profiles mp ON mp.organization_id=o.id WHERE o.status IN ('submitted','under_review','needs_information') ORDER BY o.created_at ASC`);
- return <main style={{minHeight:"100vh",background:"#f8f7f2"}}><header className="site-header"><div className="header-inner"><Link href="/" className="brand"><span className="brand-mark">A</span>AfriBridge Commerce</Link><Link href="/dashboard">Back to dashboard</Link></div></header><section className="section"><p className="section-kicker">PLATFORM OPERATIONS</p><h1 style={{fontSize:38,letterSpacing:-1.5}}>Merchant applications</h1><p style={{color:"#68756e",lineHeight:1.7}}>Review submitted business profiles. Approval makes the merchant eligible to publish products; it does not independently validate documents or regulatory status.</p>{result.rows.length===0?<div style={{marginTop:24,padding:28,background:"#fff",borderRadius:16,border:"1px solid #e8e9e2"}}>There are no merchant applications awaiting review.</div>:<div style={{display:"grid",gap:18,marginTop:28}}>{result.rows.map(m=><article key={m.id} style={{background:"#fff",border:"1px solid #e8e9e2",borderRadius:16,padding:22}}><div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}><div><h2 style={{fontSize:20}}>{m.name}</h2><p style={{fontSize:12,color:"#68756e"}}>/{m.slug} · Submitted {new Date(m.created_at).toLocaleDateString("en-GB")}</p></div><span style={{fontSize:12,fontWeight:700,color:"#8a5b10",background:"#fff5dc",padding:"6px 10px",borderRadius:20}}>Awaiting review</span></div><p style={{lineHeight:1.7,color:"#56635b"}}>{m.description||"No business description supplied."}</p><p style={{fontSize:13,color:"#68756e",lineHeight:1.8}}>{[m.business_address,m.city,m.contact_phone,m.contact_email].filter(Boolean).join(" · ")||"No additional contact details supplied."}</p><form action={reviewMerchantApplication} style={{display:"grid",gap:10,marginTop:14}}><input type="hidden" name="organizationId" value={m.id}/><label style={{fontSize:13,fontWeight:700}}>Review note<textarea name="note" defaultValue={m.verification_notes||""} maxLength={1000} rows={2} style={{display:"block",width:"100%",marginTop:6,padding:12,border:"1px solid #dfe4dc",borderRadius:10}}/></label><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button name="decision" value="approve" className="btn btn-primary">Approve</button><button name="decision" value="needs_information" className="btn btn-light">Request information</button><button name="decision" value="reject" className="btn btn-light">Reject</button></div></form></article>)}</div>}</section></main>;
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { AdminShell } from "@/components/admin-nav";
+import type { DemoMerchant, MerchantStatus } from "@/lib/demo-data/types";
+import {
+  adminListMerchants,
+  adminUpdateMerchantStatus,
+} from "@/lib/firebase/firestore";
+import { useFirebase } from "@/lib/firebase/provider";
+
+export default function AdminMerchantsPage() {
+  const router = useRouter();
+  const { authReady, firebaseUser, isAdmin } = useFirebase();
+  const [merchants, setMerchants] = useState<DemoMerchant[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const loadMerchants = useCallback(async () => {
+    setLoading(true);
+    try {
+      setMerchants(await adminListMerchants());
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (authReady && !firebaseUser)
+      router.replace("/sign-in?next=/admin/merchants");
+  }, [authReady, firebaseUser, router]);
+
+  useEffect(() => {
+    if (authReady && firebaseUser && isAdmin) void loadMerchants();
+    else if (authReady) setLoading(false);
+  }, [authReady, firebaseUser, isAdmin, loadMerchants]);
+
+  async function setStatus(merchantId: string, status: MerchantStatus) {
+    if (!firebaseUser) return;
+    await adminUpdateMerchantStatus(
+      merchantId,
+      status,
+      `Status set to ${status} by administrator.`,
+      firebaseUser.uid,
+    );
+    await loadMerchants();
+  }
+
+  return (
+    <AdminShell
+      title="Merchant Approvals"
+      subtitle="Verify Nigerian maker workshops before their products appear in Stripe checkout."
+    >
+      {loading ? (
+        <div className="h-56 skeleton-line rounded-2xl" />
+      ) : (
+        <div className="space-y-4">
+          {merchants.map((m) => (
+            <div
+              key={m.id}
+              className="surface-card p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+            >
+              <div className="space-y-1">
+                <div className="flex items-center gap-3">
+                  <h2 className="text-base font-bold text-[#14211a]">{m.name}</h2>
+                  <span className="text-xs font-semibold text-[#176b4b] capitalize">
+                    {m.status.replace(/_/g, " ")}
+                  </span>
+                </div>
+                <p className="text-xs text-[#5c6a61]">
+                  {m.city ?? "Nigeria"} · {m.contactEmail ?? "No email"}
+                </p>
+                <p className="text-xs text-[#5c6a61] max-w-2xl">
+                  {m.description}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setStatus(m.id, "approved")}
+                  className="btn btn-primary text-xs py-2"
+                >
+                  Approve
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStatus(m.id, "needs_information")}
+                  className="btn btn-secondary text-xs py-2"
+                >
+                  Request Info
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStatus(m.id, "suspended")}
+                  className="btn btn-secondary text-xs py-2"
+                >
+                  Suspend
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </AdminShell>
+  );
 }

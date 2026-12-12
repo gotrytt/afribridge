@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="Carved Wooden Serving Set">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f2ebe0"/>
+      <stop offset="100%" stop-color="#e3d5be"/>
+    </linearGradient>
+    <linearGradient id="wood" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#9e6238"/>
+      <stop offset="100%" stop-color="#6b3e1f"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg)"/>
+  <ellipse cx="400" cy="430" rx="230" ry="38" fill="#c9b498" opacity="0.45"/>
+  <ellipse cx="340" cy="360" rx="170" ry="62" fill="url(#wood)"/>
+  <ellipse cx="340" cy="348" rx="145" ry="44" fill="#b87647"/>
+  <ellipse cx="340" cy="348" rx="120" ry="32" fill="#8c542d" opacity="0.5"/>
+  <g transform="translate(470,150) rotate(22)">
+    <rect x="0" y="90" width="22" height="210" rx="11" fill="#7c4724"/>
+    <ellipse cx="11" cy="52" rx="34" ry="52" fill="#a86a3d"/>
+    <ellipse cx="11" cy="52" rx="22" ry="36" fill="#89512b" opacity="0.5"/>
+  </g>
+  <g transform="translate(550,175) rotate(32)">
+    <rect x="0" y="85" width="20" height="195" rx="10" fill="#6f3e1f"/>
+    <ellipse cx="10" cy="48" rx="30" ry="48" fill="#9a5d33"/>
+  </g>
+</svg>

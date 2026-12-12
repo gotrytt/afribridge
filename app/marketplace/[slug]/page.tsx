@@ -1,11 +1,251 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { pool } from "@/lib/db";
-export const dynamic="force-dynamic";
-type Product={name:string;description:string;price_amount:string|null;currency:string;minimum_order_quantity:number;stock_quantity:number|null;lead_time_days:number|null;shipping_information:string|null;image_url:string|null;merchant_name:string;city:string|null};
-export default async function ProductPage({params}:{params:Promise<{slug:string}>}){
- const {slug}=await params;
- const r=await pool.query<Product>(`SELECT p.name,p.description,p.price_amount::text,p.currency,p.minimum_order_quantity,p.stock_quantity,p.lead_time_days,p.shipping_information,(SELECT image_url FROM product_images pi WHERE pi.product_id=p.id AND image_url IS NOT NULL ORDER BY sort_order LIMIT 1) AS image_url,o.name AS merchant_name,mp.city FROM products p JOIN organizations o ON o.id=p.organization_id LEFT JOIN merchant_profiles mp ON mp.organization_id=o.id WHERE p.slug=$1 AND p.status='published' AND o.status='approved' LIMIT 1`,[slug]);
- const p=r.rows[0];if(!p)notFound();const price=p.price_amount===null?"Price available on request":new Intl.NumberFormat("en-GB",{style:"currency",currency:p.currency}).format(Number(p.price_amount)/100);
- return <main style={{minHeight:"100vh",background:"#f8f7f2"}}><header className="site-header"><div className="header-inner"><Link href="/" className="brand"><span className="brand-mark">A</span>afri<span style={{color:"#176b4b"}}>bridge</span></Link><Link href="/marketplace">← Marketplace</Link></div></header><section className="section" style={{maxWidth:1050}}><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(280px,1fr))",gap:36,alignItems:"start"}}><div>{p.image_url?<img src={p.image_url} alt={p.name} style={{width:"100%",maxHeight:520,objectFit:"cover",borderRadius:18}}/>:<div style={{minHeight:340,display:"grid",placeItems:"center",background:"#edf1e9",borderRadius:18,color:"#64806c"}}>Product image coming soon</div>}</div><div><p className="section-kicker">APPROVED NIGERIAN BUSINESS</p><h1 style={{fontSize:38,letterSpacing:-1.4,margin:"8px 0 14px"}}>{p.name}</h1><p style={{fontSize:25,fontWeight:800,color:"#176b4b"}}>{price}</p><p style={{lineHeight:1.8,color:"#56635b",whiteSpace:"pre-wrap"}}>{p.description}</p><div style={{marginTop:24,padding:18,background:"#fff",border:"1px solid #e8e9e2",borderRadius:14}}><strong>{p.merchant_name}</strong><p style={{fontSize:13,color:"#68756e",margin:"6px 0"}}>{p.city? `${p.city}, Nigeria`:"Nigeria"}</p><p style={{fontSize:13,color:"#68756e"}}>Minimum order: {p.minimum_order_quantity}{p.stock_quantity===null?"":` · Stock: ${p.stock_quantity}`}{p.lead_time_days===null?"":` · Lead time: ${p.lead_time_days} days`}</p>{p.shipping_information&&<p style={{fontSize:13,color:"#68756e"}}>{p.shipping_information}</p>}</div><p style={{fontSize:12,color:"#68756e",lineHeight:1.6,marginTop:16}}>Displayed prices may exclude shipping, taxes and import charges. Confirm final quotation and delivery terms with the merchant.</p><Link href={`/marketplace/${slug}/enquire`} className="btn btn-primary" style={{display:"inline-flex",marginTop:12}}>Request a quotation</Link></div></div></section></main>;
+import { useParams } from "next/navigation";
+import {
+  ArrowLeft,
+  Lock,
+  Minus,
+  Plus,
+  ShoppingBag,
+  Truck,
+} from "lucide-react";
+import { SiteHeader } from "@/components/site-header";
+import { useCart } from "@/lib/cart/provider";
+import {
+  formatMoney,
+  getPublicProductBySlug,
+  type EnrichedProduct,
+} from "@/lib/firebase/firestore";
+
+export default function ProductDetailPage() {
+  const params = useParams<{ slug: string }>();
+  const slug = params?.slug ?? "";
+  const { addItem } = useCart();
+
+  const [product, setProduct] = useState<EnrichedProduct | null>(null);
+  const [related, setRelated] = useState<EnrichedProduct[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [qty, setQty] = useState(1);
+  const [addedNotice, setAddedNotice] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    getPublicProductBySlug(slug)
+      .then((res) => {
+        if (!active) return;
+        if (res) {
+          setProduct(res.product);
+          setRelated(res.related);
+          setQty(res.product.minimumOrderQuantity || 1);
+        } else {
+          setProduct(null);
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [slug]);
+
+  function handleAddToBag() {
+    if (!product) return;
+    addItem(product, qty, false);
+    setAddedNotice(true);
+    window.setTimeout(() => setAddedNotice(false), 1800);
+  }
+
+  function handleBuyNow() {
+    if (!product) return;
+    addItem(product, qty, true);
+  }
+
+  return (
+    <main className="min-h-screen bg-[#faf9f6] flex flex-col">
+      <SiteHeader />
+
+      <div className="max-w-7xl w-full mx-auto px-6 py-8 space-y-12">
+        <Link
+          href="/marketplace"
+          className="inline-flex items-center gap-2 text-sm font-medium text-[#5c6a61] hover:text-[#14211a]"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Back to marketplace</span>
+        </Link>
+
+        {loading ? (
+          <div className="grid lg:grid-cols-12 gap-10">
+            <div className="lg:col-span-7 aspect-[4/3] skeleton-line rounded-2xl" />
+            <div className="lg:col-span-5 space-y-4">
+              <div className="h-6 w-40 skeleton-line" />
+              <div className="h-10 w-3/4 skeleton-line" />
+              <div className="h-24 w-full skeleton-line" />
+              <div className="h-12 w-full skeleton-line" />
+            </div>
+          </div>
+        ) : !product ? (
+          <div className="surface-card p-12 text-center">
+            <h1 className="text-2xl font-bold text-[#14211a]">
+              Product not found
+            </h1>
+            <p className="mt-2 text-sm text-[#5c6a61]">
+              This listing may have been archived or moved.
+            </p>
+            <Link href="/marketplace" className="btn btn-primary mt-6">
+              Browse all products
+            </Link>
+          </div>
+        ) : (
+          <>
+            <div className="grid lg:grid-cols-12 gap-10 items-start">
+              {/* Left Gallery */}
+              <div className="lg:col-span-7 lg:sticky lg:top-24">
+                <div className="aspect-[4/3] rounded-2xl overflow-hidden border border-[rgba(20,33,26,0.09)] bg-[#f3f2ec]">
+                  <img
+                    src={product.imageUrl || "/images/products/adire-kimono.jpg"}
+                    alt={product.name}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              </div>
+
+              {/* Right Contiguous Purchase Module */}
+              <div className="lg:col-span-5 surface-card p-6 sm:p-8 space-y-6">
+                <div>
+                  <p className="text-xs font-medium text-[#5c6a61]">
+                    {product.categoryName} · {product.merchantName} (
+                    {product.merchantCity ?? "Nigeria"})
+                  </p>
+                  <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-[#14211a]">
+                    {product.name}
+                  </h1>
+                  <div className="mt-3 flex items-baseline justify-between gap-4">
+                    <span className="text-2xl font-extrabold num text-[#14211a]">
+                      {formatMoney(product.priceAmountMinor, product.currency)}
+                    </span>
+                    <span className="text-xs text-[#176b4b] font-semibold">
+                      In stock · ★ {product.rating}
+                    </span>
+                  </div>
+                </div>
+
+                <p className="text-sm text-[#5c6a61] leading-relaxed">
+                  {product.description}
+                </p>
+
+                <div className="p-4 rounded-xl bg-[#faf9f6] border border-[rgba(20,33,26,0.08)] space-y-2 text-xs text-[#5c6a61]">
+                  <div className="flex items-center gap-2 text-[#14211a] font-semibold">
+                    <Truck className="w-4 h-4 text-[#176b4b]" />
+                    <span>
+                      Dispatched in {product.leadTimeDays ?? 5} working days
+                    </span>
+                  </div>
+                  <p>
+                    {product.shippingInformation ||
+                      "Tracked UK air courier delivery. Free shipping on orders £120+."}
+                  </p>
+                </div>
+
+                <div className="space-y-4 pt-2 border-t border-[rgba(20,33,26,0.08)]">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-semibold text-[#14211a]">
+                      Quantity (Min. {product.minimumOrderQuantity})
+                    </span>
+                    <div className="inline-flex items-center border border-[rgba(20,33,26,0.16)] rounded-xl bg-white">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setQty((q) =>
+                            Math.max(product.minimumOrderQuantity || 1, q - 1),
+                          )
+                        }
+                        className="p-2.5 text-[#14211a] hover:bg-[#f3f2ec] rounded-l-xl"
+                        aria-label="Decrease quantity"
+                      >
+                        <Minus className="w-4 h-4" />
+                      </button>
+                      <span className="px-4 text-sm font-bold num">{qty}</span>
+                      <button
+                        type="button"
+                        onClick={() => setQty((q) => q + 1)}
+                        className="p-2.5 text-[#14211a] hover:bg-[#f3f2ec] rounded-r-xl"
+                        aria-label="Increase quantity"
+                      >
+                        <Plus className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={handleAddToBag}
+                      className="btn btn-secondary py-3"
+                    >
+                      <ShoppingBag className="w-4 h-4" />
+                      <span>{addedNotice ? "Added to bag" : "Add to bag"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleBuyNow}
+                      className="btn btn-primary py-3"
+                    >
+                      <Lock className="w-4 h-4" />
+                      <span>Buy now with Stripe</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {related.length > 0 && (
+              <section className="pt-8 border-t border-[rgba(20,33,26,0.09)]">
+                <h2 className="text-2xl font-bold text-[#14211a] mb-6">
+                  More from this collection
+                </h2>
+                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {related.map((item) => (
+                    <article key={item.id} className="product-tile">
+                      <Link
+                        href={`/marketplace/${item.slug}`}
+                        className="block aspect-[4/3] bg-[#f3f2ec] overflow-hidden"
+                      >
+                        <img
+                          src={item.imageUrl || "/images/products/adire-kimono.jpg"}
+                          alt={item.name}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                      </Link>
+                      <div className="p-4 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-xs text-[#5c6a61] truncate">
+                            {item.merchantName}
+                          </p>
+                          <Link
+                            href={`/marketplace/${item.slug}`}
+                            className="text-sm font-bold text-[#14211a] hover:text-[#176b4b] truncate block"
+                          >
+                            {item.name}
+                          </Link>
+                        </div>
+                        <span className="text-sm font-bold num text-[#14211a] shrink-0">
+                          {formatMoney(item.priceAmountMinor, item.currency)}
+                        </span>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            )}
+          </>
+        )}
+      </div>
+    </main>
+  );
 }

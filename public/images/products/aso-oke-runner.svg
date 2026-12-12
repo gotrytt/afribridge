@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="Aso-Oke Table Runner">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f6efe4"/>
+      <stop offset="100%" stop-color="#e8dcc8"/>
+    </linearGradient>
+    <pattern id="weave" width="24" height="24" patternUnits="userSpaceOnUse">
+      <rect width="24" height="24" fill="#174c36"/>
+      <path d="M0 12H24M12 0V24" stroke="#d8a25e" stroke-width="2" opacity="0.55"/>
+      <circle cx="12" cy="12" r="2.5" fill="#f3dfb9"/>
+    </pattern>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg)"/>
+  <rect x="110" y="210" width="580" height="190" rx="18" fill="#faf7f0" stroke="#dfd4c0" stroke-width="2"/>
+  <rect x="160" y="185" width="480" height="240" rx="8" fill="url(#weave)"/>
+  <rect x="160" y="212" width="480" height="14" fill="#e0ab63"/>
+  <rect x="160" y="384" width="480" height="14" fill="#e0ab63"/>
+  <rect x="200" y="246" width="400" height="118" fill="none" stroke="#f5e7c8" stroke-width="2" stroke-dasharray="8 6"/>
+  <g stroke="#d8a25e" stroke-width="4" stroke-linecap="round">
+    <line x1="145" y1="205" x2="160" y2="205"/><line x1="145" y1="225" x2="160" y2="225"/>
+    <line x1="145" y1="245" x2="160" y2="245"/><line x1="145" y1="265" x2="160" y2="265"/>
+    <line x1="145" y1="285" x2="160" y2="285"/><line x1="145" y1="305" x2="160" y2="305"/>
+    <line x1="145" y1="325" x2="160" y2="325"/><line x1="145" y1="345" x2="160" y2="345"/>
+    <line x1="145" y1="365" x2="160" y2="365"/><line x1="145" y1="385" x2="160" y2="385"/>
+    <line x1="145" y1="405" x2="160" y2="405"/>
+    <line x1="640" y1="205" x2="655" y2="205"/><line x1="640" y1="225" x2="655" y2="225"/>
+    <line x1="640" y1="245" x2="655" y2="245"/><line x1="640" y1="265" x2="655" y2="265"/>
+    <line x1="640" y1="285" x2="655" y2="285"/><line x1="640" y1="305" x2="655" y2="305"/>
+    <line x1="640" y1="325" x2="655" y2="325"/><line x1="640" y1="345" x2="655" y2="345"/>
+    <line x1="640" y1="365" x2="655" y2="365"/><line x1="640" y1="385" x2="655" y2="385"/>
+    <line x1="640" y1="405" x2="655" y2="405"/>
+  </g>
+</svg>
