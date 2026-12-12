@@ -68,10 +68,20 @@ export async function POST(request: Request) {
       client.release();
     }
   } catch (error) {
-    console.error(
-      "[AfriBridge Auth] Registration failed",
-      error instanceof Error ? { name: error.name, message: error.message } : "Unknown error",
-    );
+    const authError = error as {
+      name?: string;
+      message?: string;
+      stack?: string;
+      code?: string;
+      constraint?: string;
+    };
+    console.error("[AfriBridge Auth] Registration failed", {
+      name: authError?.name || "UnknownError",
+      message: authError?.message || "Unknown error",
+      stack: authError?.stack,
+      databaseCode: authError?.code,
+      constraint: authError?.constraint,
+    });
     return NextResponse.json({ error: "Account creation is temporarily unavailable. Please try again." }, { status: 500 });
   }
 }
