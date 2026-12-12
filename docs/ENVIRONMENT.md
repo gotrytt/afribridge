@@ -8,6 +8,31 @@
 | BETTER_AUTH_URL | Canonical app origin | Server config |
 | NEXT_PUBLIC_APP_URL | Public application origin | Public |
 
+## Google sign-in
+Google sign-in uses the existing Better Auth identity and session system. Email/password authentication remains available.
+
+1. Open [Google Cloud Console](https://console.cloud.google.com/) and select or create a Google Cloud project.
+2. Configure the OAuth consent screen. For an app available to all AfriBridge users, select **External** and complete the required app details and verification steps. While the app is in Testing, add the Google accounts permitted to test it as test users.
+3. Create an OAuth Client ID with application type **Web application**.
+4. Add these Authorized JavaScript origins:
+   - Local: `http://localhost:3000`
+   - Production: `https://afribridge26.vercel.app`
+5. Add these Authorized redirect URIs:
+   - Local: `http://localhost:3000/api/auth/callback/google`
+   - Production: `https://afribridge26.vercel.app/api/auth/callback/google`
+6. Copy the OAuth Client ID and Client Secret into the matching Vercel environment variables. Do not expose the client secret with a `NEXT_PUBLIC_` prefix.
+7. Set `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true` in the same Vercel environments, and redeploy.
+8. For local development, place the credentials in the ignored `.env.local` file and set `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true`.
+
+Google environment variables:
+| Variable | Purpose | Exposure |
+|---|---|---|
+| `GOOGLE_CLIENT_ID` | Google OAuth web client ID | Server config |
+| `GOOGLE_CLIENT_SECRET` | Google OAuth client secret | Server-only secret |
+| `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED` | Controls whether the Google sign-in button is displayed | Public feature flag |
+
+Better Auth constructs the callback URL from `BETTER_AUTH_URL`. Ensure that it exactly matches the domain used in the corresponding Google redirect URI. Google sign-in creates a normal AfriBridge account/session and returns the user to `/dashboard`. Existing email/password sign-in is unchanged.
+
 ## Database setup
 1. Create a Neon PostgreSQL project and copy its pooled connection string to `DATABASE_URL`.
 2. Run `npm install`.
