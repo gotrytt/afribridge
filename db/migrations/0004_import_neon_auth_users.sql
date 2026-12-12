@@ -1,6 +1,6 @@
 -- Import Neon-managed user profiles into AfriBridge's public application schema.
 -- This migration preserves IDs and profile data, and never modifies neon_auth.
--- Run after 0000_auth.sql and 0001_marketplace.sql (and after 0002/0003 if applicable).
+-- Run after 0000_auth.sql and 0001_marketplace.sql. Run 0002 and 0003 before or after this import as their objects do not affect user import.
 
 BEGIN;
 
