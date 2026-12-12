@@ -30,8 +30,8 @@ export async function POST(request: Request) {
   if (order.status !== "pending_payment") return NextResponse.json({ error: "This order is not awaiting payment." }, { status: 409 });
 
   const amount = Number(order.total_amount_minor);
-  if (!Number.isSafeInteger(amount) || amount < 50) {
-    return NextResponse.json({ error: "This order amount is below Stripe's minimum or is invalid. Contact the merchant." }, { status: 400 });
+  if (!Number.isSafeInteger(amount) || amount <= 0) {
+    return NextResponse.json({ error: "This order amount is invalid. Contact the merchant." }, { status: 400 });
   }
   if (!/^[a-z]{3}$/i.test(order.currency.trim())) {
     return NextResponse.json({ error: "The order currency is invalid." }, { status: 400 });
@@ -53,8 +53,12 @@ export async function POST(request: Request) {
     try {
       const existing = await stripe.checkout.sessions.retrieve(pending.rows[0].provider_reference);
       if (existing.status === "open" && existing.url) return NextResponse.json({ url: existing.url });
-      if (existing.status === "complete" && existing.payment_status === "paid") {
-        return NextResponse.json({ error: "Payment is being confirmed. Refresh your orders in a moment." }, { status: 409 });
+      if (existing.status === "complete") {
+        if (existing.payment_status === "paid") {
+          return NextResponse.json({ error: "Payment is being confirmed. Refresh your orders in a moment." }, { status: 409 });
+        }
+        await pool.query("UPDATE payment_transactions SET status='processing' WHERE id=$1 AND status<>'succeeded'", [pending.rows[0].id]);
+        return NextResponse.json({ error: "This payment is still processing. Please wait for confirmation before trying again." }, { status: 409 });
       }
       await pool.query("UPDATE payment_transactions SET status='cancelled' WHERE id=$1 AND status<>'succeeded'", [pending.rows[0].id]);
     } catch {
