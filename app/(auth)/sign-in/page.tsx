@@ -1,21 +1,20 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { signIn } from "next-auth/react";
-import { useState, type FormEvent } from "react";
-
-export default function SignInPage() {
- const router=useRouter(); const [error,setError]=useState(""); const [pending,setPending]=useState(false);
+import { useState,type FormEvent } from "react";
+export default function SignInPage(){
+ const router=useRouter();const [error,setError]=useState("");const [pending,setPending]=useState(false);
  async function submit(event:FormEvent<HTMLFormElement>){
-  event.preventDefault();setError("");setPending(true);
+  event.preventDefault();setPending(true);setError("");
   const data=new FormData(event.currentTarget);
-  try {
-   const result=await signIn("credentials",{email:String(data.get("email")||""),password:String(data.get("password")||""),redirect:false,callbackUrl:"/dashboard"});
-   if(!result||result.error){setError("Unable to sign in with those details. Check your email and password.");setPending(false);return;}
+  try{
+   const response=await fetch("/api/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:data.get("email"),password:data.get("password")})});
+   const body=await response.json();
+   if(!response.ok){setError(body.error||"Unable to sign in.");setPending(false);return;}
    router.replace("/dashboard");router.refresh();
-  } catch {setError("Sign-in is temporarily unavailable. Please try again.");setPending(false);}
+  }catch{setError("Could not sign in. Please try again.");setPending(false);}
  }
- return <main style={{minHeight:"100vh",display:"grid",placeItems:"center",padding:24,background:"#f8f7f2"}}><section style={{width:"100%",maxWidth:440,background:"#fff",padding:32,borderRadius:22,border:"1px solid #e8e9e2"}}><Link href="/" className="brand"><span className="brand-mark">A</span>AfriBridge Commerce</Link><p className="section-kicker" style={{marginTop:32}}>WELCOME BACK</p><h1 style={{fontSize:32,letterSpacing:-1.2,margin:"8px 0"}}>Sign in to AfriBridge</h1><p style={{color:"#68756e",fontSize:14,lineHeight:1.7}}>Continue discovering businesses and managing your marketplace activity.</p><form onSubmit={submit} style={{display:"grid",gap:14,marginTop:22}}><label style={labelStyle}>Email address<input name="email" type="email" required autoComplete="email" style={fieldStyle}/></label><label style={labelStyle}>Password<input name="password" type="password" required minLength={8} autoComplete="current-password" style={fieldStyle}/></label>{error&&<p role="alert" style={{color:"#b42318",fontSize:13}}>{error}</p>}<button className="btn btn-primary" disabled={pending}>{pending?"Signing in…":"Sign in"}</button></form><p style={{fontSize:13,color:"#68756e",marginTop:22}}>New to AfriBridge? <Link href="/sign-up" style={{color:"#176b4b",fontWeight:700}}>Create an account</Link></p></section></main>;
+ return <main style={{minHeight:"100vh",display:"grid",placeItems:"center",padding:24,background:"#f8f7f2"}}><section style={{width:"100%",maxWidth:440,background:"#fff",padding:32,borderRadius:22,border:"1px solid #e8e9e2"}}><Link href="/" className="brand"><span className="brand-mark">A</span>AfriBridge Commerce</Link><p className="section-kicker" style={{marginTop:32}}>WELCOME BACK</p><h1 style={{fontSize:32,letterSpacing:-1.2,margin:"8px 0"}}>Sign in to AfriBridge</h1><p style={{color:"#68756e",fontSize:14,lineHeight:1.7}}>Continue to your marketplace account.</p><form onSubmit={submit} style={{display:"grid",gap:14,marginTop:22}}><label style={labelStyle}>Email address<input name="email" type="email" required autoComplete="email" style={fieldStyle}/></label><label style={labelStyle}>Password<input name="password" type="password" required autoComplete="current-password" style={fieldStyle}/></label>{error&&<p role="alert" style={{color:"#b42318",fontSize:13}}>{error}</p>}<button className="btn btn-primary" disabled={pending}>{pending?"Signing in…":"Sign in"}</button></form><p style={{fontSize:13,color:"#68756e",marginTop:22}}>New to AfriBridge? <Link href="/sign-up" style={{color:"#176b4b",fontWeight:700}}>Create an account</Link></p></section></main>;
 }
 const labelStyle:React.CSSProperties={fontSize:13,fontWeight:700};
 const fieldStyle:React.CSSProperties={display:"block",width:"100%",padding:"13px 14px",marginTop:7,border:"1px solid #dfe4dc",borderRadius:10,fontSize:14};
