@@ -1,4 +1,6 @@
-import { toNextJsHandler } from "better-auth/next-js";
-import { auth } from "@/lib/auth";
+import NextAuth from "next-auth";
+import { authOptions } from "@/lib/auth";
+
 export const runtime = "nodejs";
-export const { GET, POST } = toNextJsHandler(auth);
+const handler = NextAuth(authOptions);
+export { handler as GET, handler as POST };

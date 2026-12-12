@@ -1,42 +1,64 @@
 # AfriBridge Commerce environment variables
 
 ## Required
+
 | Variable | Purpose | Exposure |
 |---|---|---|
-| DATABASE_URL | Neon PostgreSQL pooled connection string (use pooled connection on Vercel) | Server-only secret |
-| BETTER_AUTH_SECRET | Session encryption secret; generate with `openssl rand -base64 32` | Server-only secret |
-| BETTER_AUTH_URL | Canonical app origin | Server config |
-| NEXT_PUBLIC_APP_URL | Public application origin | Public |
+| `DATABASE_URL` | Neon PostgreSQL pooled connection string | Server-only secret |
+| `NEXTAUTH_URL` | Canonical application origin | Server config |
+| `NEXTAUTH_SECRET` | Signs/encrypts Auth.js JWT sessions | Server-only secret |
+| `NEXT_PUBLIC_APP_URL` | Public application origin | Public |
 
-## Better Auth database verification
-
-AfriBridge uses **Better Auth with the PostgreSQL database configured by `DATABASE_URL`**. Neon Auth's Auth URL and JWKS URL are not used by this implementation. Do not put either URL in `DATABASE_URL`.
-
-The four Better Auth tables must exist in the same PostgreSQL database and schema that the production `DATABASE_URL` points to. Creating similarly named tables in another Neon project or schema does not make them available to this app.
-
-From the project directory, set `DATABASE_URL` to the exact Neon PostgreSQL connection string used by the Vercel Production environment, then run:
+Generate a strong secret locally:
 
 ```powershell
-npm install
-npm run db:auth:check
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 ```
 
-The check reports missing tables or columns expected by the installed Better Auth configuration. If it reports schema differences, apply the migration to that same database:
+## Authentication architecture
+
+AfriBridge now uses **NextAuth.js v4 (Auth.js)**, not Better Auth. It provides:
+- Email/password registration through AfriBridge's own registration endpoint.
+- Password verification using bcrypt hashes stored in `user_password_credentials`.
+- Google OAuth through the Auth.js Google provider.
+- Encrypted JWT sessions in secure, HTTP-only cookies.
+- Database-backed rate limiting for registration and password sign-in.
+
+The existing quoted `"user"` table remains the canonical marketplace user table. All existing `user_roles`, merchant memberships, enquiries, quotations, orders and audit records continue to reference the same user IDs. The new authentication runtime does not use Better Auth's `account`, `session` or `verification` tables; those legacy tables are intentionally left untouched for now.
+
+### Apply the authentication migration
+
+Run the migration against the exact Neon database configured in Vercel Production. From the repository root in PowerShell:
 
 ```powershell
-npm run db:auth:migrate
-npm run db:auth:check
+$env:DATABASE_URL = "PASTE_THE_NEON_POSTGRES_CONNECTION_STRING_LOCALLY"
+psql "$env:DATABASE_URL" -v ON_ERROR_STOP=1 -f db/migrations/0000_auth.sql
 ```
 
-Do not run migrations against a different Neon branch, database, or schema. Do not disable Better Auth schema validation to work around a mismatch. After changing database schema, retry sign-up.
+Do not paste the connection string into chat or commit it to Git. The migration is safe to run against an existing Better Auth `"user"` table: it preserves user rows and creates the AfriBridge password, OAuth identity and rate-limit tables.
 
-The auth API now logs the underlying Better Auth exception to Vercel Runtime Logs under the prefix `[AfriBridge Better Auth]`. This helps distinguish a schema mismatch from a database connection, permissions, or provider configuration error. Never share database URLs, passwords, OAuth secrets, or session tokens in logs.
+For a brand-new database, run the remaining migrations in order after `0000_auth.sql`:
+
+```powershell
+psql "$env:DATABASE_URL" -v ON_ERROR_STOP=1 -f db/migrations/0001_marketplace.sql
+psql "$env:DATABASE_URL" -v ON_ERROR_STOP=1 -f db/migrations/0002_global_product_slugs.sql
+psql "$env:DATABASE_URL" -v ON_ERROR_STOP=1 -f db/migrations/0003_payment_webhook_events.sql
+```
+
+If the marketplace migrations have already been applied, do not rerun them just because authentication is changing. Only apply `0000_auth.sql`.
+
+### Existing user accounts
+
+Existing user rows and marketplace relationships are preserved. Better Auth password hashes are not copied into the new bcrypt credential table because the old and new password-hashing formats are different. Existing users who have no row in `user_password_credentials` cannot use the new password sign-in until a secure password-reset/migration process is provided. Do not delete old auth tables or user rows during this transition.
+
+Google may create a new user from a Google account only when Google confirms the email address. Linking Google to an existing AfriBridge account is allowed only when that existing account is already marked email-verified. This deliberately prevents an unverified email registration from being claimed through automatic account linking.
+
+Email/password registration currently allows sign-in without email verification, matching the previous product behaviour. Before public production launch, implement and test email verification and password reset/recovery. Do not treat the current authentication release as a complete production identity lifecycle.
 
 ## Google sign-in
-Google sign-in uses the existing Better Auth identity and session system. Email/password authentication remains available.
 
 1. Open [Google Cloud Console](https://console.cloud.google.com/) and select or create a Google Cloud project.
-2. Configure the OAuth consent screen. For an app available to all AfriBridge users, select **External** and complete the required app details and verification steps. While the app is in Testing, add the Google accounts permitted to test it as test users.
+2. Configure the OAuth consent screen. For an app available to all AfriBridge users, select **External** and complete the required app details and verification steps. While the app is in Testing, add permitted Google accounts as test users.
 3. Create an OAuth Client ID with application type **Web application**.
 4. Add these Authorized JavaScript origins:
    - Local: `http://localhost:3000`
@@ -44,30 +66,29 @@ Google sign-in uses the existing Better Auth identity and session system. Email/
 5. Add these Authorized redirect URIs:
    - Local: `http://localhost:3000/api/auth/callback/google`
    - Production: `https://afribridge26.vercel.app/api/auth/callback/google`
-6. Copy the OAuth Client ID and Client Secret into the matching Vercel environment variables. Do not expose the client secret with a `NEXT_PUBLIC_` prefix.
-7. Set `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true` in the same Vercel environments, and redeploy.
-8. For local development, place the credentials in the ignored `.env.local` file and set `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true`.
+6. Add the OAuth credentials to Vercel:
+   - `GOOGLE_CLIENT_ID`
+   - `GOOGLE_CLIENT_SECRET`
+7. Set `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true` in the same environment.
+8. Set `NEXTAUTH_URL` to the exact app origin and redeploy.
 
-Google environment variables:
-| Variable | Purpose | Exposure |
-|---|---|---|
-| `GOOGLE_CLIENT_ID` | Google OAuth web client ID | Server config |
-| `GOOGLE_CLIENT_SECRET` | Google OAuth client secret | Server-only secret |
-| `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED` | Controls whether the Google sign-in button is displayed | Public feature flag |
+Google credentials are server-only. Never expose `GOOGLE_CLIENT_SECRET` through a `NEXT_PUBLIC_` variable. The Google button is displayed only when `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true`. Set both server credentials before enabling the button.
 
-Better Auth constructs the callback URL from `BETTER_AUTH_URL`. Ensure that it exactly matches the domain used in the corresponding Google redirect URI. Google sign-in creates a normal AfriBridge account/session and returns the user to `/dashboard`. Existing email/password sign-in is unchanged.
+## Vercel configuration
 
-## Database setup
-1. Create a Neon PostgreSQL project and copy its pooled connection string to `DATABASE_URL`.
-2. Run `npm install`.
-3. Run `npm run db:auth:migrate` to create/update Better Auth identity/session tables.
-4. Run `npm run db:auth:check` to verify the Better Auth schema.
-5. Run `psql "$DATABASE_URL" -f db/migrations/0001_marketplace.sql`.
-6. Run `psql "$DATABASE_URL" -f db/migrations/0002_global_product_slugs.sql`.
-7. Run `psql "$DATABASE_URL" -f db/migrations/0003_payment_webhook_events.sql`.
-8. Run `npm run dev`.
+In Project → Settings → Environment Variables, configure the following for Production:
+
+- `DATABASE_URL`: Neon PostgreSQL pooled connection string.
+- `NEXTAUTH_URL=https://afribridge26.vercel.app`.
+- `NEXTAUTH_SECRET`: a new random secret generated locally.
+- `NEXT_PUBLIC_APP_URL=https://afribridge26.vercel.app`.
+- `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`: if Google sign-in is enabled.
+- `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true`: if Google sign-in is enabled.
+
+Set equivalent values for Preview using the appropriate Preview origin and Google redirect URI. After changing environment variables, redeploy. Changing `NEXTAUTH_SECRET` invalidates existing Auth.js sessions, so users will need to sign in again.
 
 ## Create the first platform administrator
+
 1. Register the intended administrator account through the normal sign-up page.
 2. In the Neon SQL Editor, run the following statement with that exact email address:
 
@@ -79,10 +100,8 @@ ON CONFLICT DO NOTHING;
 
 Replace the example email. Never expose an admin-role assignment endpoint to ordinary users.
 
-## Vercel
-Add the required variables in Project → Settings → Environment Variables. Set `BETTER_AUTH_URL` and `NEXT_PUBLIC_APP_URL` to `https://afribridge26.vercel.app` for Production. Add the Preview URL to Preview separately. Use Neon's pooled connection string.
-
 ## Stripe Checkout — test mode only
+
 Add these two server-only environment variables in Vercel (Production and Preview as appropriate):
 
 | Variable | Value |
@@ -104,15 +123,16 @@ For a test payment, use Stripe's official test card `4242 4242 4242 4242`, any f
 **Important:** This repository intentionally rejects live Stripe secret keys. Do not switch to live mode or collect real customer money until Stripe confirms account eligibility, supported business model, settlement arrangements and the marketplace's legal/compliance approvals. Stripe availability and supported payment methods vary by country and account.
 
 ## Optional integrations
+
 | Variable | Used for | Exposure |
 |---|---|---|
-| OPENAI_API_KEY | Catalogue-grounded AI Concierge | Server-only |
-| OPENAI_MODEL | AI model selection | Server config |
-| RESEND_API_KEY | Transactional email | Server-only |
-| EMAIL_FROM | Verified sender identity | Server config |
-| CLOUDINARY_CLOUD_NAME | Product/document media storage | Server config |
-| CLOUDINARY_API_KEY | Signed media operations | Server-only |
-| CLOUDINARY_API_SECRET | Signed media operations | Server-only |
-| SENTRY_DSN | Error monitoring | SDK-dependent |
+| `OPENAI_API_KEY` | Catalogue-grounded AI Concierge | Server-only |
+| `OPENAI_MODEL` | AI model selection | Server config |
+| `RESEND_API_KEY` | Transactional email | Server-only |
+| `EMAIL_FROM` | Verified sender identity | Server config |
+| `CLOUDINARY_CLOUD_NAME` | Product/document media storage | Server config |
+| `CLOUDINARY_API_KEY` | Signed media operations | Server-only |
+| `CLOUDINARY_API_SECRET` | Signed media operations | Server-only |
+| `SENTRY_DSN` | Error monitoring | SDK-dependent |
 
-Never commit `.env.local`, database URLs, Better Auth secrets or provider secrets. Never prefix secrets with `NEXT_PUBLIC_`. Use encrypted Vercel environment variables.
+Never commit `.env.local`, database URLs, Auth.js secrets or provider secrets. Never prefix secrets with `NEXT_PUBLIC_`. Use encrypted Vercel environment variables.

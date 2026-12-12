@@ -1,5 +1,5 @@
 -- AfriBridge marketplace schema for Neon PostgreSQL.
--- Run Better Auth's migration first so the quoted "user" table exists.
+-- Run 0000_auth.sql first so the quoted "user" table exists.
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 DO $$ BEGIN CREATE TYPE app_role AS ENUM ('buyer','merchant','admin'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
@@ -37,5 +37,5 @@ CREATE INDEX IF NOT EXISTS orders_buyer_idx ON orders(buyer_id,created_at DESC);
 CREATE INDEX IF NOT EXISTS orders_org_idx ON orders(organization_id,status,created_at DESC);
 CREATE INDEX IF NOT EXISTS payments_buyer_idx ON payment_transactions(buyer_id,created_at DESC);
 INSERT INTO categories(name,slug) VALUES('Fashion & Textiles','fashion-textiles'),('Home & Living','home-living'),('Art & Crafts','art-crafts'),('Beauty & Care','beauty-care'),('Food & Pantry','food-pantry'),('Leather Goods','leather-goods') ON CONFLICT(slug) DO NOTHING;
-INSERT INTO plans(code,name,description,price_minor,currency,entitlements) VALUES('free','Free','Essential digital storefront tools',0,'GBP','{"products_limit":10,"analytics":"basic"}'),('growth','Growth','Tools for growing merchant operations',1900,'GBP','{"products_limit":100,"analytics":"advanced"}'),('enterprise','Enterprise','For larger and high-volume businesses',0,'GBP','{"products_limit":-1,"analytics":"custom"}') ON CONFLICT(code) DO NOTHING;
+INSERT INTO plans(code,name,description,price_minor,currency,entitlements) VALUES('free','Free','Essential digital storefront tools',0,'GBP','{"products_limit":10,"analytics":"basic"}'),('growth','Growth','Tools for growing merchant operations',1900,'GBP','{"products_limit":100,"analytics":"advanced"}'),('enterprise','Enterprise','For larger and high-volume merchant operations',0,'GBP','{"products_limit":-1,"analytics":"custom"}') ON CONFLICT(code) DO NOTHING;
 COMMIT;

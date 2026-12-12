@@ -1,29 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { authClient } from "@/lib/auth-client";
+import { signIn } from "next-auth/react";
 
 export function GoogleSignInButton() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
-  if (process.env.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED !== "true") {
-    return null;
-  }
+  if (process.env.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED !== "true") return null;
 
   async function signInWithGoogle() {
     setPending(true);
     setError("");
     try {
-      const result = await authClient.signIn.social({
-        provider: "google",
-        callbackURL: "/dashboard",
-        errorCallbackURL: "/sign-in?error=google",
-      });
-      if (result.error) {
-        setError("Google sign-in could not be started. Please try again.");
-        setPending(false);
-      }
+      await signIn("google", { callbackUrl: "/dashboard" });
     } catch {
       setError("Google sign-in is temporarily unavailable. Please try again.");
       setPending(false);
@@ -32,27 +22,7 @@ export function GoogleSignInButton() {
 
   return (
     <div style={{ marginTop: 18 }}>
-      <button
-        type="button"
-        onClick={signInWithGoogle}
-        disabled={pending}
-        className="btn"
-        style={{
-          width: "100%",
-          minHeight: 46,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: 10,
-          background: "#fff",
-          color: "#202124",
-          border: "1px solid #dadce0",
-          borderRadius: 10,
-          fontWeight: 650,
-          cursor: pending ? "wait" : "pointer",
-          opacity: pending ? 0.7 : 1,
-        }}
-      >
+      <button type="button" onClick={signInWithGoogle} disabled={pending} className="btn" style={{ width: "100%", minHeight: 46, display: "flex", alignItems: "center", justifyContent: "center", gap: 10, background: "#fff", color: "#202124", border: "1px solid #dadce0", borderRadius: 10, fontWeight: 650, cursor: pending ? "wait" : "pointer", opacity: pending ? 0.7 : 1 }}>
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 48 48">
           <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z" />
           <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.91c-.58 2.96-2.25 5.48-4.73 7.18l7.65 5.94c4.47-4.13 7.15-10.2 7.15-17.59Z" />
