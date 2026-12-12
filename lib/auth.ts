@@ -29,6 +29,30 @@ export const authOptions: NextAuthOptions = {
   secret: process.env.NEXTAUTH_SECRET,
   session: { strategy: "jwt", maxAge: 30 * 24 * 60 * 60 },
   pages: { signIn: "/sign-in" },
+  // Keep detailed diagnostics in Vercel Runtime Logs, never in browser responses.
+  logger: {
+    error(code, metadata) {
+      const candidate =
+        metadata && typeof metadata === "object" && "error" in metadata
+          ? (metadata as { error?: unknown }).error
+          : metadata;
+      const error = candidate instanceof Error ? candidate : undefined;
+      console.error("[NextAuth][error]", {
+        code,
+        errorName: error?.name,
+        errorMessage: error?.message,
+        errorStack: error?.stack,
+      });
+    },
+    warn(code) {
+      console.warn("[NextAuth][warn]", { code });
+    },
+    debug(code) {
+      if (process.env.NODE_ENV !== "production") {
+        console.debug("[NextAuth][debug]", { code });
+      }
+    },
+  },
   providers: [
     CredentialsProvider({
       name: "Email and password",
@@ -158,7 +182,20 @@ export const authOptions: NextAuthOptions = {
         committed = true;
         return true;
       } catch (error) {
-        console.error("[AfriBridge Auth] Google account linking failed", error instanceof Error ? error.message : "Unknown error");
+        const authError = error as {
+          name?: string;
+          message?: string;
+          stack?: string;
+          code?: string;
+          constraint?: string;
+        };
+        console.error("[AfriBridge Auth] Google account linking failed", {
+          name: authError?.name || "UnknownError",
+          message: authError?.message || "Unknown error",
+          stack: authError?.stack,
+          databaseCode: authError?.code,
+          constraint: authError?.constraint,
+        });
         return false;
       } finally {
         if (!committed) await client.query("ROLLBACK").catch(() => undefined);
