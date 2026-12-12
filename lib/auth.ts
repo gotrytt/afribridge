@@ -35,5 +35,16 @@ export const auth = betterAuth({
         },
       }
     : {}),
+  // Keep the underlying exception in Vercel Runtime Logs. Better Auth's
+  // generic 500 response does not expose schema/connection errors to clients.
+  onAPIError: {
+    onError: (error) => {
+      const details =
+        error instanceof Error
+          ? { name: error.name, message: error.message, stack: error.stack }
+          : { name: "UnknownError", message: String(error) };
+      console.error("[AfriBridge Better Auth] API request failed", details);
+    },
+  },
   advanced: { useSecureCookies: process.env.NODE_ENV === "production" },
 });
