@@ -9,6 +9,10 @@ import { checkAuthRateLimit, clearAuthRateLimit } from "@/lib/auth-rate-limit";
 
 const googleClientId = process.env.GOOGLE_CLIENT_ID;
 const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
+
+if (process.env.NODE_ENV === "production" && !process.env.NEXTAUTH_SECRET) {
+  throw new Error("NEXTAUTH_SECRET must be configured for production.");
+}
 const DUMMY_PASSWORD_HASH = "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
 
 function clientIp(headers: Record<string, string | string[] | undefined>) {
@@ -97,14 +101,20 @@ export const authOptions: NextAuthOptions = {
             return false;
           }
         } else {
-          const existing = await client.query<{ id: string }>(
-            'SELECT id FROM "user" WHERE lower(email)=lower($1) FOR UPDATE',
+          const existing = await client.query<{ id: string; email_verified: boolean }>(
+            'SELECT id,"emailVerified" AS email_verified FROM "user" WHERE lower(email)=lower($1) FOR UPDATE',
             [email],
           );
           if (existing.rows[0]) {
+            // Do not attach Google to an unverified password account: a third
+            // party could otherwise pre-register someone else's email address.
+            if (!existing.rows[0].email_verified) {
+              await client.query("ROLLBACK");
+              return false;
+            }
             userId = existing.rows[0].id;
             await client.query(
-              'UPDATE "user" SET "emailVerified"=true,name=COALESCE(NULLIF(name,\'\'),$1),image=COALESCE(image,$2),"updatedAt"=now() WHERE id=$3',
+              'UPDATE "user" SET name=COALESCE(NULLIF(name,\'\'),$1),image=COALESCE(image,$2),"updatedAt"=now() WHERE id=$3',
               [google.name || email, google.picture || null, userId],
             );
           } else {
