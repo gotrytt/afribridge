@@ -11,10 +11,6 @@ if (process.env.NODE_ENV === "production" && !secret) {
   throw new Error("BETTER_AUTH_SECRET must be configured for production.");
 }
 
-if (process.env.NODE_ENV === "production" && Boolean(googleClientId) !== Boolean(googleClientSecret)) {
-  throw new Error("Both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be configured together.");
-}
-
 export const auth = betterAuth({
   account: {
     accountLinking: {
