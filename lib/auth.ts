@@ -6,7 +6,7 @@ const COOKIE_NAME = "afribridge_session";
 const SESSION_SECONDS = 60 * 60 * 24 * 30;
 type SessionUser = { id: string; name: string | null; email: string };
 function secret() {
-  const value = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET;
+  const value = process.env.AUTH_SECRET || process.env.BETTER_AUTH_SECRET || process.env.NEXTAUTH_SECRET;
   if (process.env.NODE_ENV === "production" && !value) throw new Error("AUTH_SECRET must be set in Vercel.");
   return value || "afribridge-local-demo-secret-change-before-production";
 }
@@ -42,7 +42,7 @@ export async function setSessionCookie(response: import("next/server").NextRespo
 }
 export const auth = {
   api: {
-    async getSession() {
+    async getSession(_context?: { headers?: Headers }) {
       const user = await getCurrentUser();
       return user ? { user } : null;
     },
