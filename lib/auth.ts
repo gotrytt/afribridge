@@ -16,6 +16,13 @@ if (process.env.NODE_ENV === "production" && Boolean(googleClientId) !== Boolean
 }
 
 export const auth = betterAuth({
+  account: {
+    accountLinking: {
+      enabled: true,
+      trustedProviders: ["google"],
+      allowDifferentEmails: false,
+    },
+  },
   database: pool,
   baseURL: appUrl,
   secret: secret || "development-only-secret-change-before-deploy-00000000",
